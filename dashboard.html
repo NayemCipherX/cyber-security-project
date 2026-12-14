@@ -583,9 +583,12 @@ footer {
         <div class="activity">
             <span>Detection Engine</span>
             <div class="ai-detection-status">
-                <span class="severity low">ACTIVE</span>
+                <span class="severity medium" id="aiEngineBadge">CHECKING</span>
                 <p id="aiDetectionMessage">
                     AI Detection Engine is waiting for security events.
+                </p>
+                <p id="aiConnectionMessage" class="muted" aria-live="polite">
+                    Checking local Flask backend...
                 </p>
             </div>
         </div>
@@ -743,6 +746,32 @@ const simulateBtn = document.querySelector("#simulateBtn");
     const exportBtn = document.querySelector("#exportBtn");
     const clearBtn = document.querySelector("#clearBtn");
 const recentAlerts = document.querySelector("#alerts");
+// Local Flask API. The dashboard is a static frontend; the API runs separately.
+const API_BASE_URL = "http://127.0.0.1:5000";
+
+function setAIBackendStatus(online, message) {
+    const badge = document.querySelector("#aiEngineBadge");
+    const connectionMessage = document.querySelector("#aiConnectionMessage");
+    badge.textContent = online ? "CONNECTED" : "OFFLINE";
+    badge.className = "severity " + (online ? "low" : "medium");
+    connectionMessage.textContent = message;
+}
+
+async function checkAIBackend() {
+    try {
+        const response = await fetch(API_BASE_URL + "/health", {
+            method: "GET",
+            headers: { "Accept": "application/json" }
+        });
+        if (!response.ok) throw new Error("Health check returned HTTP " + response.status);
+        setAIBackendStatus(true, "Local Flask API is reachable.");
+        return true;
+    } catch (error) {
+        setAIBackendStatus(false, "Local Flask API is not reachable. Start app.py on port 5000 to enable live predictions.");
+        console.warn("AI backend health check:", error.message);
+        return false;
+    }
+}
     // AI DETECTION LAST SCAN
 document.querySelector("#lastScan").textContent =
     new Date().toLocaleString();
@@ -1023,7 +1052,7 @@ let aiResult = null;
 try {
 
     const response = await fetch(
-        "http://127.0.0.1:8000/simulate",
+        API_BASE_URL + "/simulate",
         {
             method: "POST",
             headers: {
@@ -1042,9 +1071,11 @@ try {
     }
 
     aiResult = result;
+    setAIBackendStatus(true, "Live prediction received from the Random Forest API.");
 
 } catch (error) {
 
+    setAIBackendStatus(false, "Backend prediction unavailable. Start the Flask API and check its CORS settings.");
     console.error("AI Backend Error:", error);
 
 }
@@ -1358,6 +1389,7 @@ saveDashboardData();
 
     // LOAD SAVED DASHBOARD DATA
 loadDashboardData();
+checkAIBackend();
 
 
 </script>
