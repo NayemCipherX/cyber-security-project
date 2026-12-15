@@ -23,7 +23,6 @@ MODEL_PATH = hf_hub_download(repo_id=MODEL_REPO, filename="cybershield_rf_compac
 SAMPLE_PATH = hf_hub_download(repo_id=MODEL_REPO, filename="training_sample.csv")
 
 model = joblib.load(MODEL_PATH)
-demo_data = pd.read_csv(SAMPLE_PATH)
 init_db()
 
 DEMO_LABELS = {
@@ -71,12 +70,16 @@ def simulate():
         target_label = DEMO_LABELS.get(event_name)
         if not target_label:
             return jsonify({"error": "Unknown demo event"}), 400
-        matches = demo_data[demo_data["Label"] == target_label]
-        if matches.empty:
+        sample = None
+        # Stream the CSV in small chunks to stay within Render Free RAM.
+        for chunk in pd.read_csv(SAMPLE_PATH, chunksize=2000):
+            matches = chunk[chunk["Label"] == target_label]
+            if not matches.empty:
+                sample = matches.iloc[[0]].drop(columns=["Label"])
+                break
+        if sample is None:
             return jsonify({"error": "No matching sample found for this demo event"}), 404
-        sample = matches.sample(n=1)
-        features = sample.drop(columns=["Label"])
-        prediction = str(model.predict(features)[0])
+        prediction = str(model.predict(sample)[0])
         is_attack = prediction.upper() != "BENIGN"
         save_event(event_name, prediction, is_attack, "High" if is_attack else "Info", "Dataset Demo")
         return jsonify({"success": True, "prediction": prediction, "is_attack": is_attack,
