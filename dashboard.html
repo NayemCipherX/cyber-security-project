@@ -453,7 +453,7 @@ footer {
             </p>
         </div>
 
-        <span class="badge">● DEMO MODE</span>
+        <span class="badge" id="topModeBadge">● CHECKING</span>
 
     </div>
 
@@ -588,14 +588,14 @@ footer {
                     AI Detection Engine is waiting for security events.
                 </p>
                 <p id="aiConnectionMessage" class="muted" aria-live="polite">
-                    Checking local Flask backend...
+                    Checking public Flask API...
                 </p>
             </div>
         </div>
 
         <div class="activity">
             <span>Machine Learning Model</span>
-           <span>Random Forest (Trained Model)</span>
+           <span>Random Forest (Experimental Model)</span>
         </div>
 
         <div class="activity">
@@ -619,16 +619,9 @@ footer {
 
         <h3 class="section-title">Security Event Logs</h3>
 
-        <button id="simulateBtn">
-            + Simulate Security Event
-        </button>
-        <button id="exportBtn">
-    ↓ Export Security Logs
-</button>
-
-<button id="clearBtn">
-    🗑 Clear Security Logs
-</button>        
+        <button id="simulateBtn" type="button">+ Simulate Security Event</button>
+        <button id="exportBtn" type="button">↓ Export Security Logs</button>
+        <button id="clearBtn" type="button">🗑 Clear Security Logs</button>
         <p id="eventMessage" aria-live="polite">
             Ready to simulate a demo event.
         </p>
@@ -738,665 +731,390 @@ footer {
 
 <!-- JAVASCRIPT -->
 <script>
+"use strict";
 
-const buttons = document.querySelectorAll("[data-filter]");
-const rows = document.querySelector("#logRows");
-    const searchInput = document.querySelector("#logSearch");
-const simulateBtn = document.querySelector("#simulateBtn");
-    const exportBtn = document.querySelector("#exportBtn");
-    const clearBtn = document.querySelector("#clearBtn");
-const recentAlerts = document.querySelector("#alerts");
-// Local Flask API. The dashboard is a static frontend; the API runs separately.
+// CyberShield AI dashboard configuration.
 const API_BASE_URL = "https://cybershield-ai-api-dzrt.onrender.com";
+const STORAGE_KEY = "cyberShieldDashboard";
+const INITIAL_STATS = { totalEvents: 1284, threats: 24, critical: 3, eventNumber: 6 };
 
-function setAIBackendStatus(online, message, mode) {
-    const badge = document.querySelector("#aiEngineBadge");
-    const connectionMessage = document.querySelector("#aiConnectionMessage");
-    badge.textContent = online ? (mode || "CONNECTED") : "OFFLINE";
-    badge.className = "severity " + (online ? "low" : "medium");
-    connectionMessage.textContent = message;
+const elements = {
+    rows: document.querySelector("#logRows"),
+    search: document.querySelector("#logSearch"),
+    simulate: document.querySelector("#simulateBtn"),
+    export: document.querySelector("#exportBtn"),
+    clear: document.querySelector("#clearBtn"),
+    alerts: document.querySelector("#alerts"),
+    eventMessage: document.querySelector("#eventMessage"),
+    aiBadge: document.querySelector("#aiEngineBadge"),
+    topBadge: document.querySelector("#topModeBadge"),
+    aiMessage: document.querySelector("#aiDetectionMessage"),
+    connectionMessage: document.querySelector("#aiConnectionMessage"),
+    lastScan: document.querySelector("#lastScan"),
+    totalEvents: document.querySelector("#totalEvents"),
+    threats: document.querySelector("#threatCount"),
+    critical: document.querySelector("#criticalCount")
+};
+
+const filterButtons = [...document.querySelectorAll("[data-filter]")];
+const chartBars = [...document.querySelectorAll(".chart .bar")];
+
+let stats = { ...INITIAL_STATS };
+let activeFilter = "All";
+let weeklyCounts = [35, 65, 48, 85, 55, 72, 42];
+let apiOnline = false;
+
+const demoEvents = [
+    { name: "Suspicious login attempt", severity: "High", status: "Demo Recorded" },
+    { name: "Unusual network traffic", severity: "Medium", status: "Demo Recorded" },
+    { name: "Unauthorized access attempt", severity: "Critical", status: "Demo Recorded" },
+    { name: "Multiple failed login attempts", severity: "High", status: "Demo Recorded" }
+];
+
+function updateModeBadge(mode, online) {
+    const label = online ? mode : "API OFFLINE";
+    elements.aiBadge.textContent = label;
+    elements.aiBadge.className = "severity " + (online && mode === "AI READY" ? "low" : "medium");
+    elements.topBadge.textContent = "● " + label;
+    elements.connectionMessage.textContent = online
+        ? (mode === "AI READY"
+            ? "Public API is online and the Random Forest model is loaded."
+            : "Public API is online in demo-only mode. No real AI inference is enabled.")
+        : "Public API is not reachable. Demo events can still be tested locally.";
 }
 
 async function checkAIBackend() {
     try {
         const response = await fetch(API_BASE_URL + "/health", {
             method: "GET",
-            headers: { "Accept": "application/json" }
+            headers: { Accept: "application/json" }
         });
-        if (!response.ok) throw new Error("Health check returned HTTP " + response.status);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+
         const health = await response.json();
-        if (health.model_loaded) {
-            setAIBackendStatus(true, "Public API connected. Compact AI model is loaded.", "AI READY");
-        } else {
-            setAIBackendStatus(true, "Public API is online in demo-only mode. Real AI predictions are not enabled yet.", "DEMO MODE");
-        }
-        return true;
+        apiOnline = health.api_online === true;
+        updateModeBadge(health.model_loaded ? "AI READY" : "DEMO MODE", apiOnline);
+        return health;
     } catch (error) {
-        setAIBackendStatus(false, "Public API is not reachable. Please try again later.");
-        console.warn("AI backend health check:", error.message);
-        return false;
+        apiOnline = false;
+        updateModeBadge("API OFFLINE", false);
+        console.warn("CyberShield API health check failed:", error.message);
+        return null;
     }
 }
-    // AI DETECTION LAST SCAN
-document.querySelector("#lastScan").textContent =
-    new Date().toLocaleString();
 
-let totalEvents = 1284;
-let threats = 24;
-let critical = 3;
-let eventNumber = 6;
+function updateStatistics() {
+    elements.totalEvents.textContent = stats.totalEvents.toLocaleString();
+    elements.threats.textContent = stats.threats.toLocaleString();
+    elements.critical.textContent = String(stats.critical).padStart(2, "0");
+}
 
-let activeFilter = "All";
+function createLogRow(log) {
+    const row = document.createElement("tr");
+    row.dataset.severity = log.severity;
 
-// WEEKLY ANALYTICS DATA
-const weeklyCounts = [35, 65, 48, 85, 55, 72, 42];
-    
- // SAVE DASHBOARD DATA
+    const idCell = document.createElement("td");
+    idCell.textContent = log.id;
+
+    const nameCell = document.createElement("td");
+    nameCell.textContent = log.name;
+
+    const severityCell = document.createElement("td");
+    const severityLabel = document.createElement("span");
+    severityLabel.className = "severity " + log.severity.toLowerCase();
+    severityLabel.textContent = log.severity;
+    severityCell.appendChild(severityLabel);
+
+    const statusCell = document.createElement("td");
+    statusCell.textContent = log.status;
+
+    row.append(idCell, nameCell, severityCell, statusCell);
+    return row;
+}
+
+function addRecentAlert(log) {
+    const alert = document.createElement("div");
+    alert.className = "activity";
+
+    const name = document.createElement("span");
+    name.textContent = log.name;
+
+    const severity = document.createElement("span");
+    severity.className = "severity " + log.severity.toLowerCase();
+    severity.textContent = log.severity.toUpperCase();
+
+    alert.append(name, severity);
+    elements.alerts.appendChild(alert);
+
+    const alerts = elements.alerts.querySelectorAll(".activity");
+    if (alerts.length > 4) alerts[0].remove();
+}
+
+function applyFilters() {
+    const searchText = elements.search.value.trim().toLowerCase();
+
+    elements.rows.querySelectorAll("tr").forEach(row => {
+        const severityMatches =
+            activeFilter === "All" || row.dataset.severity === activeFilter;
+        const searchMatches = row.textContent.toLowerCase().includes(searchText);
+        row.hidden = !(severityMatches && searchMatches);
+    });
+}
+
+function updateChart() {
+    const maxCount = Math.max(...weeklyCounts, 1);
+    chartBars.forEach((bar, index) => {
+        bar.style.height = (weeklyCounts[index] / maxCount * 100) + "%";
+    });
+}
+
 function saveDashboardData() {
-
-    const dashboardData = {
-
-        totalEvents: totalEvents,
-        threats: threats,
-        critical: critical,
-        eventNumber: eventNumber,
-
-        weeklyCounts: weeklyCounts,
-
-        logs: Array.from(
-            rows.querySelectorAll("tr")
-        ).map(row => ({
+    const data = {
+        stats,
+        weeklyCounts,
+        logs: [...elements.rows.querySelectorAll("tr")].map(row => ({
             id: row.cells[0].textContent,
             name: row.cells[1].textContent,
             severity: row.dataset.severity,
             status: row.cells[3].textContent
         })),
-
-        alerts: Array.from(
-            recentAlerts.querySelectorAll(".activity")
-        ).map(alert => ({
+        alerts: [...elements.alerts.querySelectorAll(".activity")].map(alert => ({
             name: alert.children[0].textContent,
             severity: alert.children[1].textContent
         }))
-
     };
 
-    localStorage.setItem(
-        "cyberShieldDashboard",
-        JSON.stringify(dashboardData)
-    );
-
-}
-
-
-// LOAD DASHBOARD DATA
-function loadDashboardData() {
-
-    const savedData = localStorage.getItem(
-        "cyberShieldDashboard"
-    );
-
-    if (!savedData) return;
-
     try {
-
-        const data = JSON.parse(savedData);
-
-        totalEvents = data.totalEvents;
-        threats = data.threats;
-        critical = data.critical;
-        eventNumber = data.eventNumber;
-
-        weeklyCounts.splice(
-            0,
-            weeklyCounts.length,
-            ...data.weeklyCounts
-        );
-
-        document.querySelector("#totalEvents").textContent =
-            totalEvents.toLocaleString();
-
-        document.querySelector("#threatCount").textContent =
-            threats;
-
-        document.querySelector("#criticalCount").textContent =
-            String(critical).padStart(2, "0");
-
-        // RESTORE SECURITY LOGS
-        rows.innerHTML = "";
-
-        data.logs.forEach(log => {
-
-            const row = document.createElement("tr");
-
-            row.dataset.severity = log.severity;
-
-            row.innerHTML = `
-                <td></td>
-                <td></td>
-                <td>
-                    <span class="severity"></span>
-                </td>
-                <td></td>
-            `;
-
-            row.cells[0].textContent = log.id;
-            row.cells[1].textContent = log.name;
-
-            const severityLabel =
-                row.querySelector(".severity");
-
-            severityLabel.className =
-                "severity " + log.severity.toLowerCase();
-
-            severityLabel.textContent = log.severity;
-
-            row.cells[3].textContent = log.status;
-
-            rows.appendChild(row);
-
-        });
-
-        // RESTORE RECENT ALERTS
-        recentAlerts.querySelectorAll(".activity").forEach(
-            alert => alert.remove()
-        );
-
-        data.alerts.forEach(alert => {
-
-            const alertItem = document.createElement("div");
-
-            alertItem.className = "activity";
-
-            const alertName = document.createElement("span");
-
-            alertName.textContent = alert.name;
-
-            const alertSeverity = document.createElement("span");
-
-            alertSeverity.className =
-                "severity " + alert.severity.toLowerCase();
-
-            alertSeverity.textContent = alert.severity;
-
-            alertItem.append(
-                alertName,
-                alertSeverity
-            );
-
-            recentAlerts.appendChild(alertItem);
-
-        });
-
-        // RESTORE CHART
-        const maxCount = Math.max(...weeklyCounts);
-
-        chartBars.forEach((bar, index) => {
-
-            bar.style.height =
-                (weeklyCounts[index] / maxCount) * 100 + "%";
-
-        });
-
-        applyFilter();
-
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch (error) {
-
-        console.error("Dashboard data could not be loaded.");
-
+        console.warn("Dashboard data could not be saved:", error.message);
     }
-
 }
 
+function loadDashboardData() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return;
 
-const chartBars = document.querySelectorAll(".chart .bar");
+        const data = JSON.parse(saved);
+        if (!data || typeof data !== "object") return;
 
-function updateAnalyticsChart() {
-
-    const randomDay = Math.floor(Math.random() * 7);
-
-    weeklyCounts[randomDay] += 5;
-
-    const maxCount = Math.max(...weeklyCounts);
-
-    chartBars.forEach((bar, index) => {
-
-        const newHeight =
-            (weeklyCounts[index] / maxCount) * 100;
-
-        bar.style.height = newHeight + "%";
-
-    });
-
-}
-
-
-// FILTER EVENTS
-buttons.forEach(button => {
-
-    button.addEventListener("click", () => {
-
-        buttons.forEach(b => b.classList.remove("selected"));
-
-        button.classList.add("selected");
-
-        activeFilter = button.dataset.filter;
-
-        applyFilter();
-
-    });
-
-});
-
-
-// APPLY SEARCH AND SEVERITY FILTER
-function applyFilter() {
-
-    const searchText = searchInput.value.toLowerCase();
-
-    rows.querySelectorAll("tr").forEach(row => {
-
-        const matchesSeverity =
-            activeFilter === "All" ||
-            row.dataset.severity === activeFilter;
-
-        const matchesSearch =
-            row.textContent.toLowerCase().includes(searchText);
-
-        row.style.display =
-            matchesSeverity && matchesSearch ? "" : "none";
-
-    });
-
-}
-    // SEARCH EVENTS
-searchInput.addEventListener("input", () => {
-    applyFilter();
-});
-
-// SIMULATE SECURITY EVENT
-simulateBtn.addEventListener("click", async () => {
-
-    const events = [
-
-        {
-            name: "Suspicious login attempt",
-            severity: "High",
-            status: "Detected"
-        },
-
-        {
-            name: "Unusual network traffic",
-            severity: "Medium",
-            status: "Reviewing"
-        },
-
-        {
-            name: "Unauthorized access attempt",
-            severity: "Critical",
-            status: "Alert"
-        },
-
-        {
-            name: "Multiple failed login attempts",
-            severity: "High",
-            status: "Detected"
+        if (data.stats && typeof data.stats === "object") {
+            stats = { ...INITIAL_STATS, ...data.stats };
+        }
+        if (Array.isArray(data.weeklyCounts) && data.weeklyCounts.length === 7) {
+            weeklyCounts = data.weeklyCounts.map(value => Number(value) || 0);
         }
 
-    ];
-
-
-    // SELECT RANDOM DEMO EVENT
-    const event = events[
-        Math.floor(Math.random() * events.length)
-    ];
-
-// CONNECT TO CYBERSHIELD AI FLASK BACKEND
-let aiResult = null;
-
-try {
-
-    const response = await fetch(
-        API_BASE_URL + "/simulate",
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                event_name: event.name
-            })
+        if (Array.isArray(data.logs)) {
+            elements.rows.replaceChildren(
+                ...data.logs.map(log => createLogRow(log))
+            );
         }
-    );
 
-    const result = await response.json();
+        if (Array.isArray(data.alerts)) {
+            elements.alerts.querySelectorAll(".activity").forEach(alert => alert.remove());
+            data.alerts.forEach(alert => {
+                const severityText = String(alert.severity || "Low").toLowerCase();
+                const item = document.createElement("div");
+                item.className = "activity";
+                const name = document.createElement("span");
+                name.textContent = alert.name || "Security event";
+                const severity = document.createElement("span");
+                severity.className = "severity " + severityText;
+                severity.textContent = severityText.toUpperCase();
+                item.append(name, severity);
+                elements.alerts.appendChild(item);
+            });
+        }
 
-    if (!response.ok || !result.success) {
-        throw new Error(result.error || "AI prediction failed");
+        updateStatistics();
+        updateChart();
+    } catch (error) {
+        console.warn("Saved dashboard data was invalid and has been ignored:", error.message);
     }
-
-    aiResult = result;
-    setAIBackendStatus(true,
-        result.model_used ? "Prediction received from the trained AI model." : "Demo event recorded; no AI inference was performed.",
-        result.model_used ? "AI READY" : "DEMO MODE");
-
-} catch (error) {
-
-    setAIBackendStatus(false, "Public API prediction request failed. Check the API status.");
-    console.error("AI Backend Error:", error);
-
-}
-    // UPDATE COUNTERS
-totalEvents++;
-threats++;
-
-if (event.severity === "Critical") {
-    critical++;
 }
 
-// UPDATE ANALYTICS CHART
-updateAnalyticsChart();
+function sendBrowserNotification(log) {
+    if (!("Notification" in window)) return;
 
-    // UPDATE DASHBOARD STATISTICS
-    document.querySelector("#totalEvents").textContent =
-        totalEvents.toLocaleString();
-
-    document.querySelector("#threatCount").textContent =
-        threats;
-
-    document.querySelector("#criticalCount").textContent =
-        String(critical).padStart(2, "0");
-
-
-    // CREATE EVENT ID
-    const id = "EVT-" +
-        String(eventNumber++).padStart(3, "0");
-
-    const severityClass = event.severity.toLowerCase();
-
-
-    // CREATE NEW TABLE ROW
-    const row = document.createElement("tr");
-
-    row.dataset.severity = event.severity;
-
-    const idCell = document.createElement("td");
-    idCell.textContent = id;
-
-    const nameCell = document.createElement("td");
-    nameCell.textContent = event.name;
-
-    const severityCell = document.createElement("td");
-    const severityLabel = document.createElement("span");
-
-    severityLabel.className = "severity " + severityClass;
-    severityLabel.textContent = event.severity;
-
-    severityCell.appendChild(severityLabel);
-
-    const statusCell = document.createElement("td");
-    statusCell.textContent = event.status;
-
-    row.append(
-        idCell,
-        nameCell,
-        severityCell,
-        statusCell
-    );
-
-    // ADD EVENT TO LOG TABLE
-    rows.prepend(row);
-
-
-    // CREATE NEW RECENT ALERT
-    const alertItem = document.createElement("div");
-
-    alertItem.className = "activity";
-
-    const alertName = document.createElement("span");
-    alertName.textContent = event.name;
-
-    const alertSeverity = document.createElement("span");
-
-    alertSeverity.className =
-        "severity " + severityClass;
-
-    alertSeverity.textContent =
-        event.severity.toUpperCase();
-
-    alertItem.append(
-        alertName,
-        alertSeverity
-    );
-
-
-    // ADD ALERT AT THE TOP OF RECENT ALERTS
-    const firstAlert =
-        recentAlerts.querySelector(".activity");
-
-    recentAlerts.insertBefore(
-        alertItem,
-        firstAlert
-    );
-
-
-    // KEEP ONLY THE LATEST 5 ALERTS
-    const allAlerts =
-        recentAlerts.querySelectorAll(".activity");
-
-    if (allAlerts.length > 5) {
-        allAlerts[allAlerts.length - 1].remove();
-    }
-
-
-    // APPLY ACTIVE FILTER
-    applyFilter();
-
-
-   
-// BROWSER NOTIFICATION
-if ("Notification" in window) {
+    const show = () => new Notification("CyberShield AI - Demo Alert", {
+        body: log.name + " | Severity: " + log.severity
+    });
 
     if (Notification.permission === "granted") {
-
-        new Notification("CyberShield AI - Security Alert", {
-            body: event.name + " | Severity: " + event.severity,
-            icon: "https://cdn-icons-png.flaticon.com/512/564/564619.png"
-        });
-
+        show();
     } else if (Notification.permission === "default") {
-
         Notification.requestPermission().then(permission => {
-
-            if (permission === "granted") {
-
-                new Notification("CyberShield AI - Security Alert", {
-                    body: event.name + " | Severity: " + event.severity
-                });
-
-            }
-
+            if (permission === "granted") show();
         });
+    }
+}
 
+function playAlertSound() {
+    try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+
+        const context = new AudioContextClass();
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.frequency.value = 850;
+        oscillator.type = "sine";
+        gain.gain.setValueAtTime(0.12, context.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.35);
+        oscillator.start();
+        oscillator.stop(context.currentTime + 0.35);
+        oscillator.onended = () => context.close();
+    } catch (error) {
+        console.info("Alert sound is unavailable:", error.message);
+    }
+}
+
+async function simulateSecurityEvent() {
+    const event = demoEvents[Math.floor(Math.random() * demoEvents.length)];
+    let apiResult = null;
+
+    elements.simulate.disabled = true;
+    elements.eventMessage.textContent = "Generating demo security event...";
+
+    try {
+        const response = await fetch(API_BASE_URL + "/simulate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ event_name: event.name })
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || "Simulation request failed");
+        }
+        apiResult = result;
+        apiOnline = true;
+        updateModeBadge(result.model_used ? "AI READY" : "DEMO MODE", true);
+    } catch (error) {
+        apiOnline = false;
+        updateModeBadge("API OFFLINE", false);
+        console.warn("Demo API request failed:", error.message);
     }
 
+    const log = {
+        ...event,
+        id: "EVT-" + String(stats.eventNumber++).padStart(3, "0")
+    };
+
+    stats.totalEvents++;
+    stats.threats++;
+    if (event.severity === "Critical") stats.critical++;
+
+    elements.rows.prepend(createLogRow(log));
+    addRecentAlert(log);
+
+    const randomDay = Math.floor(Math.random() * weeklyCounts.length);
+    weeklyCounts[randomDay] += 5;
+
+    updateStatistics();
+    updateChart();
+    applyFilters();
+
+    elements.aiMessage.textContent = apiResult
+        ? "Demo scenario (not an AI prediction): " + apiResult.prediction
+        : "Local demo event created. The public API did not respond; no AI prediction was received.";
+
+    const statusColor = apiResult ? "#f59e0b" : "#ef4444";
+    elements.aiMessage.style.color = statusColor;
+    elements.aiMessage.style.borderLeftColor = statusColor;
+    elements.lastScan.textContent = new Date().toLocaleString();
+
+    elements.eventMessage.textContent = apiResult
+        ? "Demo event recorded by the API: " + event.name
+        : "Local demo event only (API unavailable): " + event.name;
+
+    sendBrowserNotification(log);
+    playAlertSound();
+    saveDashboardData();
+    elements.simulate.disabled = false;
 }
 
+function exportSecurityLogs() {
+    const csvRows = [
+        ["Event ID", "Event Description", "Severity", "Status"],
+        ...[...elements.rows.querySelectorAll("tr")].map(row => [
+            row.cells[0].textContent.trim(),
+            row.cells[1].textContent.trim(),
+            row.cells[2].textContent.trim(),
+            row.cells[3].textContent.trim()
+        ])
+    ];
 
-// ALERT SOUND
-try {
+    const csv = csvRows.map(row =>
+        row.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(",")
+    ).join("\r\n");
 
-    const audioContext = new (
-        window.AudioContext || window.webkitAudioContext
-    )();
-
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-
-    oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-
-    oscillator.frequency.value = 850;
-    oscillator.type = "sine";
-
-    gain.gain.setValueAtTime(0.15, audioContext.currentTime);
-
-    gain.gain.exponentialRampToValueAtTime(
-        0.001,
-        audioContext.currentTime + 0.4
-    );
-
-    oscillator.start();
-    oscillator.stop(audioContext.currentTime + 0.4);
-
-} catch (error) {
-
-    console.log("Audio notification unavailable.");
-
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "CyberShield_Security_Logs.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
 }
 
-    // DISPLAY REAL RANDOM FOREST MODEL PREDICTION
+async function clearSecurityLogs() {
+    if (!window.confirm("Are you sure you want to clear all security logs?")) return;
 
-const aiDetectionMessage =
-    document.querySelector("#aiDetectionMessage");
+    elements.rows.replaceChildren();
+    elements.alerts.querySelectorAll(".activity").forEach(alert => alert.remove());
+    elements.search.value = "";
+    activeFilter = "All";
 
-const lastScan =
-    document.querySelector("#lastScan");
-
-if (aiResult) {
-
-    const prediction = aiResult.prediction;
-
-    aiDetectionMessage.textContent = aiResult.model_used
-        ? "Random Forest AI Prediction: " + prediction +
-          " | " + (aiResult.is_attack ? "Potential attack detected" : "Benign traffic detected")
-        : "Demo scenario (not an AI prediction): " + prediction;
-
-    const detectionColor = aiResult.is_attack
-        ? "#ef4444"
-        : "#22c55e";
-
-    aiDetectionMessage.style.color = detectionColor;
-    aiDetectionMessage.style.borderLeftColor = detectionColor;
-
-} else {
-
-    aiDetectionMessage.textContent =
-        "AI Backend unavailable. Event recorded, but no model prediction was received.";
-
-    aiDetectionMessage.style.color = "#f59e0b";
-    aiDetectionMessage.style.borderLeftColor = "#f59e0b";
-
-}
-
-lastScan.textContent = new Date().toLocaleString();
-
-    // UPDATE MESSAGE
-    document.querySelector("#eventMessage").textContent =
-        "Demo event generated: " + event.name;
-    // SAVE UPDATED DASHBOARD
-saveDashboardData();
-
-});
-// EXPORT SECURITY LOGS AS CSV
-exportBtn.addEventListener("click", () => {
-
-    const tableRows = rows.querySelectorAll("tr");
-
-    let csvContent = "Event ID,Event Description,Severity,Status\n";
-
-    tableRows.forEach(row => {
-
-        const cells = row.querySelectorAll("td");
-
-        const rowData = [
-            cells[0].textContent.trim(),
-            cells[1].textContent.trim(),
-            cells[2].textContent.trim(),
-            cells[3].textContent.trim()
-        ];
-
-        const escapedData = rowData.map(value => {
-            return '"' + value.replace(/"/g, '""') + '"';
-        });
-
-        csvContent += escapedData.join(",") + "\n";
-
+    filterButtons.forEach(button => {
+        button.classList.toggle("selected", button.dataset.filter === "All");
     });
 
-    const blob = new Blob(
-        [csvContent],
-        { type: "text/csv;charset=utf-8;" }
-    );
-
-    const url = URL.createObjectURL(blob);
-
-    const downloadLink = document.createElement("a");
-
-    downloadLink.href = url;
-    downloadLink.download = "CyberShield_Security_Logs.csv";
-
-    document.body.appendChild(downloadLink);
-
-    downloadLink.click();
-
-    document.body.removeChild(downloadLink);
-
-    URL.revokeObjectURL(url);
-
-});
-    
- // CLEAR SECURITY LOGS
-clearBtn.addEventListener("click", () => {
-
-    const confirmClear = confirm(
-        "Are you sure you want to clear all security logs?"
-    );
-
-    if (confirmClear) {
-
-        // CLEAR SECURITY LOG TABLE
-        rows.innerHTML = "";
-
-        // REMOVE ALERT ITEMS ONLY
-        recentAlerts.querySelectorAll(".activity").forEach(alert => {
-            alert.remove();
-        });
-
-        // RESET SEARCH
-        searchInput.value = "";
-
-        // RESET FILTER
-        activeFilter = "All";
-
-        buttons.forEach(button => {
-            button.classList.remove("selected");
-
-            if (button.dataset.filter === "All") {
-                button.classList.add("selected");
-            }
-        });
-
-        // UPDATE MESSAGE
-        document.querySelector("#eventMessage").textContent =
-            "All demo security logs have been cleared.";
-        // SAVE CLEARED DATA
-saveDashboardData();
-
-        // APPLY FILTER
-        applyFilter();
-
+    let apiMessage = "Local dashboard logs cleared.";
+    try {
+        const response = await fetch(API_BASE_URL + "/events", { method: "DELETE" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        apiMessage = "Dashboard and API security logs cleared.";
+    } catch (error) {
+        apiMessage = "Local logs cleared. API logs could not be cleared.";
+        console.warn("API log clear failed:", error.message);
     }
 
+    elements.eventMessage.textContent = apiMessage;
+    applyFilters();
+    saveDashboardData();
+}
+
+// Dashboard event handlers.
+filterButtons.forEach(button => {
+    button.addEventListener("click", () => {
+        activeFilter = button.dataset.filter;
+        filterButtons.forEach(item =>
+            item.classList.toggle("selected", item === button)
+        );
+        applyFilters();
+    });
 });
 
+elements.search.addEventListener("input", applyFilters);
+elements.simulate.addEventListener("click", simulateSecurityEvent);
+elements.export.addEventListener("click", exportSecurityLogs);
+elements.clear.addEventListener("click", clearSecurityLogs);
 
-
-    // LOAD SAVED DASHBOARD DATA
+// Initialize dashboard and check the public API.
 loadDashboardData();
+updateStatistics();
+updateChart();
+elements.lastScan.textContent = new Date().toLocaleString();
 checkAIBackend();
-
-
+window.setInterval(checkAIBackend, 60000);
 </script>
     </body>
 </html>
