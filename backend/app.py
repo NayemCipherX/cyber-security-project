@@ -1,9 +1,8 @@
 import os
-from pathlib import Path
 from datetime import datetime
 
 import joblib
-import pandas as pd
+import numpy as np
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from huggingface_hub import hf_hub_download
@@ -17,11 +16,19 @@ CORS(app, resources={r"/*": {"origins": [
     "http://localhost:5500"
 ]}})
 
-BASE = Path(__file__).resolve().parent
 MODEL_REPO = os.environ.get("HF_MODEL_REPO", "naimul915/cybershield-ai-model")
-MODEL_PATH = hf_hub_download(repo_id=MODEL_REPO, filename="cybershield_rf_compact.joblib")
+MODEL_FILENAME = os.environ.get("HF_MODEL_FILENAME", "cybershield_rf_public.joblib")
+model = None
+model_error = None
 
-model = joblib.load(MODEL_PATH)
+try:
+    model_path = hf_hub_download(repo_id=MODEL_REPO, filename=MODEL_FILENAME)
+    model = joblib.load(model_path)
+    app.logger.info("Compact AI model loaded: %s", MODEL_FILENAME)
+except Exception as exc:
+    model_error = str(exc)
+    app.logger.warning("AI model unavailable; API will run in demo-only mode: %s", exc)
+
 init_db()
 
 DEMO_LABELS = {
@@ -31,66 +38,103 @@ DEMO_LABELS = {
     "Multiple failed login attempts": "DICTIONARYBRUTEFORCE"
 }
 
+
 @app.route("/", methods=["GET"])
 def home():
-    return jsonify({"project": "CyberShield AI", "status": "Running", "ai_model": "Random Forest"})
+    return jsonify({
+        "project": "CyberShield AI",
+        "status": "running",
+        "mode": "ai" if model is not None else "demo_only",
+        "model": MODEL_FILENAME if model is not None else None
+    })
+
 
 @app.route("/health", methods=["GET"])
 def health():
-    return jsonify({"status": "healthy", "model_loaded": model is not None})
+    return jsonify({
+        "status": "ready" if model is not None else "demo_only",
+        "api_online": True,
+        "model_loaded": model is not None
+    }), 200
+
 
 @app.route("/predict", methods=["POST"])
 def predict():
+    if model is None:
+        return jsonify({
+            "success": False,
+            "error": "AI model is not installed yet. This API is currently in demo-only mode."
+        }), 503
     try:
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
             return jsonify({"error": "JSON object required"}), 400
         features = list(model.feature_names_in_)
-        missing = [f for f in features if f not in data]
+        missing = [name for name in features if name not in data]
         if missing:
-            return jsonify({"error": "Missing required features", "missing_features": missing}), 400
-        row = pd.DataFrame([[data[f] for f in features]], columns=features)
+            return jsonify({
+                "error": "Missing required features",
+                "missing_features": missing
+            }), 400
+        try:
+            row = np.asarray([[float(data[name]) for name in features]], dtype=np.float64)
+        except (TypeError, ValueError):
+            return jsonify({"error": "All model features must be numeric"}), 400
+
         prediction = str(model.predict(row)[0])
         is_attack = prediction.upper() != "BENIGN"
-        save_event("Network traffic prediction", prediction, is_attack, "High" if is_attack else "Info")
-        return jsonify({"success": True, "prediction": prediction, "is_attack": is_attack,
-                        "timestamp": datetime.now().isoformat()})
+        save_event(
+            "Network traffic prediction", prediction, is_attack,
+            "High" if is_attack else "Info", "AI Model"
+        )
+        return jsonify({
+            "success": True,
+            "prediction": prediction,
+            "is_attack": is_attack,
+            "source": "Random Forest AI",
+            "timestamp": datetime.now().isoformat()
+        })
     except Exception as exc:
         app.logger.exception("Prediction failed")
-        return jsonify({"success": False, "error": str(exc)}), 500
+        return jsonify({"success": False, "error": "Prediction failed"}), 500
+
 
 @app.route("/simulate", methods=["POST"])
 def simulate():
-    try:
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return jsonify({"error": "JSON object required"}), 400
-        event_name = data.get("event_name")
-        target_label = DEMO_LABELS.get(event_name)
-        if not target_label:
-            return jsonify({"error": "Unknown demo event"}), 400
-        # Lightweight demo mode: avoid loading the large training CSV on the server.
-        prediction = target_label
-        is_attack = True
-        save_event(event_name, prediction, is_attack, "High", "Demo Simulation")
-        return jsonify({"success": True, "prediction": prediction, "is_attack": is_attack,
-                        "input_source": "dataset_demo_sample", "timestamp": datetime.now().isoformat()})
-    except Exception as exc:
-        app.logger.exception("Simulation failed")
-        return jsonify({"success": False, "error": str(exc)}), 500
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required"}), 400
+    event_name = data.get("event_name")
+    target_label = DEMO_LABELS.get(event_name)
+    if not target_label:
+        return jsonify({"error": "Unknown demo event"}), 400
+
+    save_event(event_name, target_label, True, "High", "Demo Simulation")
+    return jsonify({
+        "success": True,
+        "prediction": target_label,
+        "is_attack": True,
+        "source": "Demo Simulation — not an AI inference",
+        "model_used": False,
+        "timestamp": datetime.now().isoformat()
+    })
+
 
 @app.route("/events", methods=["GET"])
 def events():
     return jsonify({"success": True, "events": get_events()})
 
+
 @app.route("/stats", methods=["GET"])
 def statistics():
     return jsonify({"success": True, "statistics": get_statistics()})
+
 
 @app.route("/events", methods=["DELETE"])
 def delete_events():
     clear_events()
     return jsonify({"success": True, "message": "Security logs cleared"})
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
