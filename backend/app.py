@@ -1,7 +1,8 @@
 import os
 from datetime import datetime
 
-import joblibfrom flask import Flask, request, jsonify
+import joblib
+from flask import Flask, request, jsonify
 from flask_cors import CORS
 from huggingface_hub import hf_hub_download
 
