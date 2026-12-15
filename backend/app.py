@@ -1,9 +1,7 @@
 import os
 from datetime import datetime
 
-import joblib
-import numpy as np
-from flask import Flask, request, jsonify
+import joblibfrom flask import Flask, request, jsonify
 from flask_cors import CORS
 from huggingface_hub import hf_hub_download
 
@@ -76,6 +74,7 @@ def predict():
                 "error": "Missing required features",
                 "missing_features": missing
             }), 400
+        import numpy as np
         try:
             row = np.asarray([[float(data[name]) for name in features]], dtype=np.float64)
         except (TypeError, ValueError):
