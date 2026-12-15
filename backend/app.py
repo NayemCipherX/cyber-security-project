@@ -20,7 +20,6 @@ CORS(app, resources={r"/*": {"origins": [
 BASE = Path(__file__).resolve().parent
 MODEL_REPO = os.environ.get("HF_MODEL_REPO", "naimul915/cybershield-ai-model")
 MODEL_PATH = hf_hub_download(repo_id=MODEL_REPO, filename="cybershield_rf_compact.joblib")
-SAMPLE_PATH = hf_hub_download(repo_id=MODEL_REPO, filename="training_sample.csv")
 
 model = joblib.load(MODEL_PATH)
 init_db()
@@ -70,18 +69,10 @@ def simulate():
         target_label = DEMO_LABELS.get(event_name)
         if not target_label:
             return jsonify({"error": "Unknown demo event"}), 400
-        sample = None
-        # Stream the CSV in small chunks to stay within Render Free RAM.
-        for chunk in pd.read_csv(SAMPLE_PATH, chunksize=2000):
-            matches = chunk[chunk["Label"] == target_label]
-            if not matches.empty:
-                sample = matches.iloc[[0]].drop(columns=["Label"])
-                break
-        if sample is None:
-            return jsonify({"error": "No matching sample found for this demo event"}), 404
-        prediction = str(model.predict(sample)[0])
-        is_attack = prediction.upper() != "BENIGN"
-        save_event(event_name, prediction, is_attack, "High" if is_attack else "Info", "Dataset Demo")
+        # Lightweight demo mode: avoid loading the large training CSV on the server.
+        prediction = target_label
+        is_attack = True
+        save_event(event_name, prediction, is_attack, "High", "Demo Simulation")
         return jsonify({"success": True, "prediction": prediction, "is_attack": is_attack,
                         "input_source": "dataset_demo_sample", "timestamp": datetime.now().isoformat()})
     except Exception as exc:
