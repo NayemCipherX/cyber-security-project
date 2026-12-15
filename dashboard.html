@@ -749,10 +749,10 @@ const recentAlerts = document.querySelector("#alerts");
 // Local Flask API. The dashboard is a static frontend; the API runs separately.
 const API_BASE_URL = "https://cybershield-ai-api-dzrt.onrender.com";
 
-function setAIBackendStatus(online, message) {
+function setAIBackendStatus(online, message, mode) {
     const badge = document.querySelector("#aiEngineBadge");
     const connectionMessage = document.querySelector("#aiConnectionMessage");
-    badge.textContent = online ? "CONNECTED" : "OFFLINE";
+    badge.textContent = online ? (mode || "CONNECTED") : "OFFLINE";
     badge.className = "severity " + (online ? "low" : "medium");
     connectionMessage.textContent = message;
 }
@@ -764,10 +764,15 @@ async function checkAIBackend() {
             headers: { "Accept": "application/json" }
         });
         if (!response.ok) throw new Error("Health check returned HTTP " + response.status);
-        setAIBackendStatus(true, "Local Flask API is reachable.");
+        const health = await response.json();
+        if (health.model_loaded) {
+            setAIBackendStatus(true, "Public API connected. Compact AI model is loaded.", "AI READY");
+        } else {
+            setAIBackendStatus(true, "Public API is online in demo-only mode. Real AI predictions are not enabled yet.", "DEMO MODE");
+        }
         return true;
     } catch (error) {
-        setAIBackendStatus(false, "Local Flask API is not reachable. Start app.py on port 5000 to enable live predictions.");
+        setAIBackendStatus(false, "Public API is not reachable. Please try again later.");
         console.warn("AI backend health check:", error.message);
         return false;
     }
@@ -1071,11 +1076,13 @@ try {
     }
 
     aiResult = result;
-    setAIBackendStatus(true, "Live prediction received from the Random Forest API.");
+    setAIBackendStatus(true,
+        result.model_used ? "Prediction received from the trained AI model." : "Demo event recorded; no AI inference was performed.",
+        result.model_used ? "AI READY" : "DEMO MODE");
 
 } catch (error) {
 
-    setAIBackendStatus(false, "Backend prediction unavailable. Start the Flask API and check its CORS settings.");
+    setAIBackendStatus(false, "Public API prediction request failed. Check the API status.");
     console.error("AI Backend Error:", error);
 
 }
@@ -1260,12 +1267,10 @@ if (aiResult) {
 
     const prediction = aiResult.prediction;
 
-    aiDetectionMessage.textContent =
-        "Random Forest Prediction: " + prediction +
-        " | " +
-        (aiResult.is_attack
-            ? "Potential attack detected"
-            : "Benign traffic detected");
+    aiDetectionMessage.textContent = aiResult.model_used
+        ? "Random Forest AI Prediction: " + prediction +
+          " | " + (aiResult.is_attack ? "Potential attack detected" : "Benign traffic detected")
+        : "Demo scenario (not an AI prediction): " + prediction;
 
     const detectionColor = aiResult.is_attack
         ? "#ef4444"
