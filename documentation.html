@@ -265,16 +265,18 @@
     <div class="panel">
         <h2>5. Database Design</h2>
         <p>
-            The current prototype uses one SQLite table named <code>security_events</code>. It stores event ID, event name, prediction label, attack flag, severity, source and timestamp. User accounts, notification tables and administrative audit tables are not implemented.
+            The current prototype uses SQLite tables <code>security_events</code>, <code>prevention_actions</code> and <code>alert_status</code>. Events retain their original detection data; alert acknowledgement/resolution is stored separately. User accounts and authenticated analyst identities are not implemented.
         </p>
 
         <table class="doc-table">
             <tr><th>Table</th><th>Fields</th><th>Purpose</th></tr>
             <tr><td>security_events</td><td>id, event_name, prediction, is_attack, severity, source, timestamp</td><td>Stores sensor predictions and clearly labelled demo events.</td></tr>
+            <tr><td>prevention_actions</td><td>id, event_id, action_type, status, reason, requested_at, approved_at, rolled_back_at</td><td>Stores simulation-only prevention requests and transitions.</td></tr>
+            <tr><td>alert_status</td><td>event_id, status, note, updated_at</td><td>Stores OPEN, ACKNOWLEDGED or RESOLVED status separately from the event record.</td></tr>
         </table>
 
         <p class="note">
-            The hosted Render Free filesystem is not durable across all restart/redeploy scenarios. Do not treat this SQLite database as a permanent audit archive.
+            The hosted Render Free filesystem may not be durable across restart/redeploy scenarios. Export records for local retention; do not treat hosted SQLite as a permanent audit archive. The public prototype currently has no user authentication, role-based access or durable managed database.
         </p>
     </div>
 
@@ -283,11 +285,11 @@
         <p>The current prototype has a single event table without user, alert or relational child tables. The following entities are future database extensions, not existing tables.</p>
         <div class="code-example">Current:
 security_events
+prevention_actions
+alert_status
 
-Planned extensions:
-users
-alerts
-administrative_audit_logs</div>
+Not implemented:
+users / authenticated roles</div>
     </div>
 
     <div class="panel">
@@ -305,6 +307,14 @@ administrative_audit_logs</div>
             <tr><td>POST</td><td>/simulate</td><td>Store a labelled demo event; does not run model inference.</td></tr>
             <tr><td>GET</td><td>/events</td><td>Return latest recorded events.</td></tr>
             <tr><td>GET</td><td>/stats</td><td>Return event, attack and benign totals.</td></tr>
+            <tr><td>GET</td><td>/alerts</td><td>Return attack events with OPEN/ACKNOWLEDGED/RESOLVED status.</td></tr>
+            <tr><td>POST</td><td>/alerts/acknowledge</td><td>Acknowledge an alert with optional note.</td></tr>
+            <tr><td>POST</td><td>/alerts/resolve</td><td>Resolve an alert with optional note.</td></tr>
+            <tr><td>POST</td><td>/alerts/reopen</td><td>Reopen an acknowledged or resolved alert.</td></tr>
+            <tr><td>GET</td><td>/prevention/actions</td><td>List simulated prevention workflow history.</td></tr>
+            <tr><td>POST</td><td>/prevention/request</td><td>Request a simulated block for an attack event.</td></tr>
+            <tr><td>POST</td><td>/prevention/approve</td><td>Approve a simulated action; no firewall changes.</td></tr>
+            <tr><td>POST</td><td>/prevention/rollback</td><td>Roll back a simulated action only.</td></tr>
         </table>
 
         <p class="note">
