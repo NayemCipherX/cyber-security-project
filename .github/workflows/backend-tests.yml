@@ -28,3 +28,16 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run database and workflow tests
         run: pytest -q
+
+  live-smoke:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify deployed API routes and loaded AI model
+        env:
+          CYBERSHIELD_API_URL: https://cybershield-ai-api-dzrt.onrender.com
+        run: python backend/smoke_test_live.py
