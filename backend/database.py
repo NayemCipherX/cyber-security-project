@@ -7,7 +7,8 @@ DB_PATH = BASE / "data" / "cybershield.db"
 
 def get_connection():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -63,6 +64,44 @@ def get_events(limit=100):
         rows = conn.execute("SELECT * FROM security_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(row) for row in rows]
 
+def get_analytics(days=7):
+    days = max(1, min(int(days), 30))
+    init_db()
+    with get_connection() as conn:
+        daily_rows = conn.execute("""
+            SELECT date(timestamp) AS day,
+                   COUNT(*) AS total,
+                   SUM(CASE WHEN is_attack = 1 THEN 1 ELSE 0 END) AS attacks,
+                   SUM(CASE WHEN is_attack = 0 THEN 1 ELSE 0 END) AS benign
+            FROM security_events
+            WHERE date(timestamp) >= date('now', ?)
+            GROUP BY date(timestamp)
+            ORDER BY day ASC
+        """, (f"-{days - 1} days",)).fetchall()
+        class_rows = conn.execute("""
+            SELECT prediction AS label, COUNT(*) AS total
+            FROM security_events
+            GROUP BY prediction ORDER BY total DESC LIMIT 10
+        """).fetchall()
+        source_rows = conn.execute("""
+            SELECT COALESCE(source, 'Unknown') AS source, COUNT(*) AS total
+            FROM security_events
+            GROUP BY source ORDER BY total DESC LIMIT 10
+        """).fetchall()
+    by_day = {row["day"]: dict(row) for row in daily_rows}
+    from datetime import date, timedelta
+    today = date.today()
+    daily = []
+    for offset in range(days - 1, -1, -1):
+        key = (today - timedelta(days=offset)).isoformat()
+        daily.append(by_day.get(key, {"day": key, "total": 0, "attacks": 0, "benign": 0}))
+    return {
+        "days": daily,
+        "class_distribution": [dict(row) for row in class_rows],
+        "source_distribution": [dict(row) for row in source_rows]
+    }
+
+
 def get_statistics():
     init_db()
     with get_connection() as conn:
@@ -71,8 +110,11 @@ def get_statistics():
         return {"total_events": total, "attacks_detected": attacks, "benign_events": total - attacks}
 
 def clear_events():
+    """Clear all event-linked records before removing events (local maintenance only)."""
     init_db()
     with get_connection() as conn:
+        conn.execute("DELETE FROM alert_status")
+        conn.execute("DELETE FROM prevention_actions")
         conn.execute("DELETE FROM security_events")
 
 def create_prevention_action(event_id, reason):
@@ -97,6 +139,7 @@ def create_prevention_action(event_id, reason):
 
 
 def update_prevention_action(action_id, expected_status, new_status):
+    init_db()
     timestamp_column = {
         "SIMULATED_BLOCKED": "approved_at",
         "ROLLED_BACK": "rolled_back_at"
@@ -125,9 +168,11 @@ def set_alert_status(event_id, status, note=""):
         return None, "invalid_status"
     init_db()
     with get_connection() as conn:
-        event = conn.execute("SELECT id FROM security_events WHERE id = ?", (event_id,)).fetchone()
+        event = conn.execute("SELECT id, is_attack FROM security_events WHERE id = ?", (event_id,)).fetchone()
         if not event:
             return None, "event_not_found"
+        if not event["is_attack"]:
+            return None, "event_not_attack"
         conn.execute("""
             INSERT INTO alert_status (event_id, status, note, updated_at)
             VALUES (?, ?, ?, ?)
