@@ -474,6 +474,16 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
 #cyber-cursor{border-color:rgba(66,202,255,.9);mix-blend-mode:screen}
 #cyber-cursor:before{background:#42caff}.cursor-active #cyber-cursor{background:rgba(66,202,255,.08)}
 
+
+/* CONTROLLED PREVENTION DEMO */
+#prevention-workflow .prevention-controls{display:grid;grid-template-columns:1fr;gap:9px;max-width:620px;margin:18px 0}
+#prevention-workflow label{color:#b9c9df;font-size:13px}
+#prevention-workflow select,#prevention-workflow input{width:100%;padding:11px 12px;border:1px solid #294767;border-radius:9px;background:#0b1424;color:#e8efff}
+#prevention-workflow .prevention-actions{display:grid;gap:10px;margin-top:18px}
+.prevention-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #1b304d;border-radius:12px;background:#0a1425}
+.prevention-action small{display:block;color:#91a4c1;margin-top:4px}
+.prevention-action button{margin:3px}
+
 </style>
 </head>
 
@@ -654,6 +664,21 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
 
 
 
+
+    <section class="section panel" id="prevention-workflow">
+        <h3 class="section-title">Controlled Prevention Workflow</h3>
+        <p class="muted">Simulation only. Requests require approval. This does not block traffic or change firewalls/network devices.</p>
+        <div class="prevention-controls">
+            <label for="preventionEvent">Detected attack event</label>
+            <select id="preventionEvent"><option value="">Select an attack event</option></select>
+            <label for="preventionReason">Reason for review</label>
+            <input id="preventionReason" type="text" maxlength="240" value="Manual analyst review">
+            <button id="requestPreventionBtn" type="button">Request simulated block</button>
+            <p id="preventionMessage" class="muted" aria-live="polite">No prevention action selected.</p>
+        </div>
+        <div id="preventionActions" class="prevention-actions" aria-live="polite"><p class="muted">Loading prevention history...</p></div>
+    </section>
+
     <!-- SECURITY LOGS -->
     <section class="section panel" id="logs">
 
@@ -759,12 +784,129 @@ const elements = {
     systemStatus: document.querySelector("#systemStatus")
 };
 const filterButtons = [...document.querySelectorAll("[data-filter]")];
+const preventionElements = {
+    event: document.querySelector("#preventionEvent"),
+    reason: document.querySelector("#preventionReason"),
+    request: document.querySelector("#requestPreventionBtn"),
+    message: document.querySelector("#preventionMessage"),
+    actions: document.querySelector("#preventionActions")
+};
 const chartBars = [...document.querySelectorAll(".chart .bar")];
 let activeFilter = "All";
 let apiEvents = [];
 let apiOnline = false;
 let modelLoaded = false;
 let hiddenThrough = Number(localStorage.getItem(HIDDEN_THROUGH_KEY) || 0);
+
+
+function renderPreventionEventOptions() {
+    const previous = preventionElements.event.value;
+    preventionElements.event.replaceChildren(new Option("Select an attack event", ""));
+    apiEvents.filter(event => Boolean(event.is_attack)).forEach(event => {
+        preventionElements.event.add(new Option(
+            "EVT-" + event.id + " — " + (event.prediction || event.event_name || "Potential threat"),
+            String(event.id)
+        ));
+    });
+    if ([...preventionElements.event.options].some(option => option.value === previous)) {
+        preventionElements.event.value = previous;
+    }
+}
+
+function renderPreventionActions(actions) {
+    preventionElements.actions.replaceChildren();
+    if (!actions.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "No prevention workflow actions recorded.";
+        preventionElements.actions.appendChild(empty);
+        return;
+    }
+    actions.forEach(action => {
+        const card = document.createElement("div");
+        card.className = "prevention-action";
+        const info = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = "Action #" + action.id + " · EVT-" + action.event_id + " · " + action.status;
+        const detail = document.createElement("small");
+        detail.textContent = (action.prediction || "Threat") + " — " + action.reason + " · Simulation only";
+        info.append(title, detail);
+        const controls = document.createElement("div");
+        if (action.status === "PENDING") {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Approve simulation";
+            button.addEventListener("click", () => updatePreventionAction("/prevention/approve", action.id));
+            controls.appendChild(button);
+        } else if (action.status === "SIMULATED_BLOCKED") {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Rollback simulation";
+            button.addEventListener("click", () => updatePreventionAction("/prevention/rollback", action.id));
+            controls.appendChild(button);
+        }
+        card.append(info, controls);
+        preventionElements.actions.appendChild(card);
+    });
+}
+
+async function loadPreventionActions() {
+    try {
+        const response = await fetch(API_BASE_URL + "/prevention/actions", {headers:{Accept:"application/json"},cache:"no-store"});
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Could not load prevention history");
+        renderPreventionActions(result.actions || []);
+    } catch (error) {
+        preventionElements.actions.textContent = "Prevention history unavailable: " + error.message;
+    }
+}
+
+async function updatePreventionAction(endpoint, actionId) {
+    const verb = endpoint.endsWith("/approve") ? "approve this simulated action" : "roll back this simulated action";
+    if (!window.confirm("Are you sure you want to " + verb + "? No real network traffic will be affected.")) return;
+    try {
+        const response = await fetch(API_BASE_URL + endpoint, {
+            method:"POST",
+            headers:{"Content-Type":"application/json",Accept:"application/json"},
+            body:JSON.stringify({action_id:actionId})
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Action failed");
+        preventionElements.message.textContent = result.message;
+        await loadPreventionActions();
+    } catch (error) {
+        preventionElements.message.textContent = "Prevention workflow error: " + error.message;
+    }
+}
+
+async function requestSimulatedPrevention() {
+    const eventId = Number(preventionElements.event.value);
+    const reason = preventionElements.reason.value.trim();
+    if (!eventId) {
+        preventionElements.message.textContent = "Select an attack event first.";
+        return;
+    }
+    if (!reason || reason.length > 240) {
+        preventionElements.message.textContent = "Enter a reason between 1 and 240 characters.";
+        return;
+    }
+    preventionElements.request.disabled = true;
+    try {
+        const response = await fetch(API_BASE_URL + "/prevention/request", {
+            method:"POST",
+            headers:{"Content-Type":"application/json",Accept:"application/json"},
+            body:JSON.stringify({event_id:eventId,reason})
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Request failed");
+        preventionElements.message.textContent = result.message;
+        await loadPreventionActions();
+    } catch (error) {
+        preventionElements.message.textContent = "Could not request simulated prevention: " + error.message;
+    } finally {
+        preventionElements.request.disabled = false;
+    }
+}
 
 function severityFor(event) {
     if (event.severity) return String(event.severity);
@@ -1021,7 +1163,7 @@ elements.search.addEventListener("input", applyFilters);
 elements.testAI.addEventListener("click", testAIPrediction);
 elements.simulate.addEventListener("click", simulateSecurityEvent);
 elements.export.addEventListener("click", exportSecurityLogs);
-elements.clear.addEventListener("click", clearSecurityLogs);
+elements.clear.addEventListener("click", clearSecurityLogs);\npreventionElements.request.addEventListener("click", requestSimulatedPrevention);\nloadPreventionActions();
 
 checkAIBackend();
 refreshDashboard();
