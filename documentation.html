@@ -199,19 +199,18 @@
     <div class="panel">
         <h2>2. Functional Requirements</h2>
         <p>
-            Functional requirements describe the operations
-            that the proposed application should support.
+            The following list separates capabilities currently implemented in this academic prototype from planned production features.
         </p>
 
         <ul>
-            <li><strong>FR-01:</strong> The system should provide secure user authentication.</li>
-            <li><strong>FR-02:</strong> Authorized users should be able to access the monitoring dashboard.</li>
-            <li><strong>FR-03:</strong> The system should accept and process supported security event records.</li>
-            <li><strong>FR-04:</strong> The machine learning component should produce threat classification results.</li>
-            <li><strong>FR-05:</strong> The application should maintain security event records.</li>
-            <li><strong>FR-06:</strong> Configured threat conditions should be able to trigger AWS SNS notifications.</li>
-            <li><strong>FR-07:</strong> Administrators should be able to review authorized security records.</li>
-            <li><strong>FR-08:</strong> The application should support security reports and event investigation.</li>
+            <li><strong>Implemented:</strong> Public static website and dashboard served through GitHub Pages.</li>
+            <li><strong>Implemented:</strong> Flask API with model health, prediction, synthetic test, demo simulation, event and statistics endpoints.</li>
+            <li><strong>Implemented:</strong> Passive Scapy sensor that sends aggregate numeric traffic features to the API.</li>
+            <li><strong>Implemented:</strong> Random Forest inference and SQLite event recording.</li>
+            <li><strong>Implemented:</strong> Dashboard event synchronization, filters, search and CSV export.</li>
+            <li><strong>Not implemented:</strong> User authentication, role-based access control and private analyst accounts.</li>
+            <li><strong>Planned:</strong> AWS SNS notifications, durable managed database and cloud security integrations.</li>
+            <li><strong>Planned:</strong> Controlled automated prevention after stronger model validation and safety review.</li>
         </ul>
     </div>
 
@@ -266,118 +265,50 @@
     <div class="panel">
         <h2>5. Database Design</h2>
         <p>
-            The proposed relational database will maintain
-            application users, security events, model
-            predictions, notification records and
-            administrative activity.
+            The current prototype uses one SQLite table named <code>security_events</code>. It stores event ID, event name, prediction label, attack flag, severity, source and timestamp. User accounts, notification tables and administrative audit tables are not implemented.
         </p>
 
         <table class="doc-table">
-            <tr>
-                <th>Table</th>
-                <th>Important Fields</th>
-                <th>Purpose</th>
-            </tr>
-            <tr>
-                <td>users</td>
-                <td>user_id, username, email, password_hash, role</td>
-                <td>User accounts and access roles</td>
-            </tr>
-            <tr>
-                <td>security_events</td>
-                <td>event_id, event_type, source, timestamp, status</td>
-                <td>Collected security records</td>
-            </tr>
-            <tr>
-                <td>threat_predictions</td>
-                <td>prediction_id, event_id, predicted_class, confidence</td>
-                <td>Machine learning output</td>
-            </tr>
-            <tr>
-                <td>alerts</td>
-                <td>alert_id, event_id, severity, notification_status</td>
-                <td>Security notification records</td>
-            </tr>
-            <tr>
-                <td>audit_logs</td>
-                <td>log_id, user_id, action, created_at</td>
-                <td>Administrative activity history</td>
-            </tr>
+            <tr><th>Table</th><th>Fields</th><th>Purpose</th></tr>
+            <tr><td>security_events</td><td>id, event_name, prediction, is_attack, severity, source, timestamp</td><td>Stores sensor predictions and clearly labelled demo events.</td></tr>
         </table>
 
         <p class="note">
-            This is a proposed logical schema. Data types,
-            constraints, indexes and relationships will
-            be finalized during database implementation.
+            The hosted Render Free filesystem is not durable across all restart/redeploy scenarios. Do not treat this SQLite database as a permanent audit archive.
         </p>
     </div>
 
     <div class="panel">
         <h2>6. Database Relationship Overview</h2>
-
-        <ul>
-            <li>One user may generate multiple audit log records.</li>
-            <li>One security event may have one or more analysis records.</li>
-            <li>One security event may produce multiple alert records.</li>
-            <li>Each alert should reference its related security event.</li>
-        </ul>
-
-        <div class="code-example">users
-  |
-  |---- audit_logs
-
+        <p>The current prototype has a single event table without user, alert or relational child tables. The following entities are future database extensions, not existing tables.</p>
+        <div class="code-example">Current:
 security_events
-  |
-  |---- threat_predictions
-  |
-  |---- alerts</div>
+
+Planned extensions:
+users
+alerts
+administrative_audit_logs</div>
     </div>
 
     <div class="panel">
         <h2>7. Proposed API Specification</h2>
         <p>
-            The backend may expose authenticated API
-            endpoints for communication between the
-            web interface, application server and
-            detection component.
+            These are the actual public prototype routes. They currently do not implement user authentication.
         </p>
 
         <table class="doc-table">
-            <tr>
-                <th>Method</th>
-                <th>Endpoint</th>
-                <th>Purpose</th>
-            </tr>
-            <tr>
-                <td>POST</td>
-                <td>/api/login</td>
-                <td>Authenticate a user</td>
-            </tr>
-            <tr>
-                <td>GET</td>
-                <td>/api/events</td>
-                <td>Retrieve authorized security events</td>
-            </tr>
-            <tr>
-                <td>POST</td>
-                <td>/api/events</td>
-                <td>Submit a security event</td>
-            </tr>
-            <tr>
-                <td>GET</td>
-                <td>/api/alerts</td>
-                <td>Retrieve alert records</td>
-            </tr>
-            <tr>
-                <td>GET</td>
-                <td>/api/reports</td>
-                <td>Retrieve available reports</td>
-            </tr>
+            <tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr>
+            <tr><td>GET</td><td>/</td><td>Project and API status.</td></tr>
+            <tr><td>GET</td><td>/health</td><td>API and model-loaded status.</td></tr>
+            <tr><td>POST</td><td>/predict</td><td>Predict from the 39 numeric model features and store the sensor event.</td></tr>
+            <tr><td>POST</td><td>/test-predict</td><td>Synthetic zero-feature model test; does not store an event.</td></tr>
+            <tr><td>POST</td><td>/simulate</td><td>Store a labelled demo event; does not run model inference.</td></tr>
+            <tr><td>GET</td><td>/events</td><td>Return latest recorded events.</td></tr>
+            <tr><td>GET</td><td>/stats</td><td>Return event, attack and benign totals.</td></tr>
         </table>
 
         <p class="note">
-            These are proposed endpoint designs,
-            not currently deployed API routes.
+            The API is publicly reachable and does not currently enforce user authentication or per-user authorization. Do not submit sensitive data or expose it as a production security service.
         </p>
     </div>
 
@@ -410,17 +341,10 @@ security_events
     <div class="panel">
         <h2>10. Deployment Considerations</h2>
         <p>
-            The current public website is hosted through
-            GitHub Pages and serves static HTML, CSS and
-            JavaScript. The PHP backend, Python detection
-            service and database will require a separate
-            server or cloud deployment environment.
+            The static website and dashboard are hosted on GitHub Pages. The Python Flask API runs as a Render web service. The compact Random Forest model is hosted on Hugging Face and downloaded by the API at startup. The current database is SQLite in the Render service filesystem.
         </p>
         <p>
-            Production deployment will require environment
-            configuration, secure secret management,
-            database connectivity, access policies and
-            testing of cloud integrations.
+            AWS SNS, AWS RDS and AWS infrastructure security are planned extensions and are not deployed in the current prototype. Production readiness also requires authentication, durable storage, stronger grouped model evaluation, monitoring, rate limiting and controlled prevention safeguards.
         </p>
     </div>
 
