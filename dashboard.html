@@ -463,6 +463,10 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
 .alert-card:last-child{border-bottom:0}.alert-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .alert-actions{display:flex;gap:7px;flex-wrap:wrap}.alert-actions button{font-size:12px;padding:7px 10px}
 .alert-status{font-size:11px;color:#42caff;border:1px solid #294767;border-radius:12px;padding:4px 8px}
+.analytics-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #1b304d}
+.analytics-row:last-child{border-bottom:0}.analytics-track{height:6px;background:#172b45;border-radius:8px;overflow:hidden;margin-top:5px}
+.analytics-fill{height:100%;background:linear-gradient(90deg,#168bd5,#36d5c8);border-radius:8px;max-width:100%}
+.analytics-value{font-variant-numeric:tabular-nums;color:#d9eaff}
 
 </style>
 </head>
@@ -601,6 +605,19 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
 
         </div>
 
+    </section>
+
+    <section class="section content-grid" id="advanced-analytics">
+        <div class="panel">
+            <h3 class="section-title">Attack Class Distribution</h3>
+            <p class="muted">Top prediction labels recorded by the API.</p>
+            <div id="classDistribution" aria-live="polite"><p class="muted">Loading analytics...</p></div>
+        </div>
+        <div class="panel">
+            <h3 class="section-title">Event Sources</h3>
+            <p class="muted">Recorded event origin, including sensor and clearly labelled demo inputs.</p>
+            <div id="sourceDistribution" aria-live="polite"><p class="muted">Loading analytics...</p></div>
+        </div>
     </section>
 
     
@@ -1063,6 +1080,54 @@ function renderDashboard(stats) {
     elements.lastScan.textContent = new Date().toLocaleString();
 }
 
+function renderBreakdown(container, items, labelKey) {
+    container.replaceChildren();
+    if (!items || !items.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "No analytics data recorded yet.";
+        container.appendChild(empty);
+        return;
+    }
+    const max = Math.max(...items.map(item => Number(item.total) || 0), 1);
+    items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "analytics-row";
+        const left = document.createElement("div");
+        const label = document.createElement("strong");
+        label.textContent = String(item[labelKey] || "Unknown");
+        const track = document.createElement("div");
+        track.className = "analytics-track";
+        const fill = document.createElement("div");
+        fill.className = "analytics-fill";
+        fill.style.width = Math.max(0, Math.min(100, Number(item.total) / max * 100)) + "%";
+        track.appendChild(fill);
+        left.append(label, track);
+        const value = document.createElement("span");
+        value.className = "analytics-value";
+        value.textContent = Number(item.total || 0).toLocaleString();
+        row.append(left, value);
+        container.appendChild(row);
+    });
+}
+
+async function loadAdvancedAnalytics() {
+    const classContainer = document.querySelector("#classDistribution");
+    const sourceContainer = document.querySelector("#sourceDistribution");
+    try {
+        const response = await fetch(API_BASE_URL + "/analytics?days=7", {
+            headers: {Accept:"application/json"}, cache:"no-store"
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !result.analytics) throw new Error(result.error || "Analytics unavailable");
+        renderBreakdown(classContainer, result.analytics.class_distribution, "label");
+        renderBreakdown(sourceContainer, result.analytics.source_distribution, "source");
+    } catch (error) {
+        classContainer.textContent = "Analytics unavailable: " + error.message;
+        sourceContainer.textContent = "Analytics unavailable: " + error.message;
+    }
+}
+
 async function refreshDashboard() {
     try {
         const [eventsResponse, statsResponse] = await Promise.all([
@@ -1216,6 +1281,8 @@ refreshDashboard();
 window.setInterval(checkAIBackend, 60000);
 window.setInterval(refreshDashboard, 10000);
 window.setInterval(loadAlerts, 15000);
+loadAdvancedAnalytics();
+window.setInterval(loadAdvancedAnalytics, 30000);
 </script>
     <div id="cyber-cursor" aria-hidden="true"></div><script>
 (()=>{const cursor=document.getElementById('cyber-cursor');if(!cursor||!matchMedia('(pointer:fine)').matches||matchMedia('(prefers-reduced-motion:reduce)').matches)return;let x=innerWidth/2,y=innerHeight/2,tx=x,ty=y,raf=0;document.body.classList.add('cursor-ready');function move(){x+=(tx-x)*.22;y+=(ty-y)*.22;cursor.style.left=x+'px';cursor.style.top=y+'px';raf=requestAnimationFrame(move)}window.addEventListener('pointermove',e=>{tx=e.clientX;ty=e.clientY;cursor.style.opacity='1';if(!raf)move()},{passive:true});document.addEventListener('pointerover',e=>{if(e.target.closest('a,button,.card,.stat,.panel'))document.body.classList.add('cursor-active');else document.body.classList.remove('cursor-active')});document.addEventListener('pointerout',e=>{if(!e.relatedTarget)cursor.style.opacity='0'});})();
