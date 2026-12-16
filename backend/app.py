@@ -99,6 +99,30 @@ def predict():
         return jsonify({"success": False, "error": "Prediction failed"}), 500
 
 
+@app.route("/test-predict", methods=["POST"])
+def test_predict():
+    """Run a clearly labelled synthetic inference using zero-valued features."""
+    if model is None:
+        return jsonify({"success": False, "error": "AI model is not loaded"}), 503
+    try:
+        import numpy as np
+        features = list(model.feature_names_in_)
+        row = np.zeros((1, len(features)), dtype=np.float64)
+        prediction = str(model.predict(row)[0])
+        return jsonify({
+            "success": True,
+            "prediction": prediction,
+            "is_attack": prediction.upper() != "BENIGN",
+            "source": "Random Forest AI",
+            "test_type": "Synthetic test using zero-valued features; not real network traffic",
+            "features_tested": len(features),
+            "timestamp": datetime.now().isoformat()
+        })
+    except Exception:
+        app.logger.exception("Synthetic AI test failed")
+        return jsonify({"success": False, "error": "AI test failed"}), 500
+
+
 @app.route("/simulate", methods=["POST"])
 def simulate():
     data = request.get_json(silent=True)
