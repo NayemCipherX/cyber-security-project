@@ -1123,8 +1123,23 @@ async function loadAdvancedAnalytics() {
         renderBreakdown(classContainer, result.analytics.class_distribution, "label");
         renderBreakdown(sourceContainer, result.analytics.source_distribution, "source");
     } catch (error) {
-        classContainer.textContent = "Analytics unavailable: " + error.message;
-        sourceContainer.textContent = "Analytics unavailable: " + error.message;
+        // Compatibility fallback while the hosted API is on an older deployment.
+        // Derive the same breakdowns from the already-fetched live event list.
+        const classCounts = new Map();
+        const sourceCounts = new Map();
+        (Array.isArray(apiEvents) ? apiEvents : []).forEach(event => {
+            const label = String(event.prediction || "Unknown");
+            const source = String(event.source || "Unknown");
+            classCounts.set(label, (classCounts.get(label) || 0) + 1);
+            sourceCounts.set(source, (sourceCounts.get(source) || 0) + 1);
+        });
+        const classes = [...classCounts].map(([label, total]) => ({label, total}))
+            .sort((a, b) => b.total - a.total).slice(0, 10);
+        const sources = [...sourceCounts].map(([source, total]) => ({source, total}))
+            .sort((a, b) => b.total - a.total).slice(0, 10);
+        renderBreakdown(classContainer, classes, "label");
+        renderBreakdown(sourceContainer, sources, "source");
+        console.warn("Advanced analytics endpoint unavailable; using live /events fallback:", error.message);
     }
 }
 
