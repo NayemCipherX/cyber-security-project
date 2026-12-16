@@ -139,15 +139,13 @@
     <h1>Research Methodology</h1>
 
     <p class="intro">
-        A systematic experimental approach for developing,
-        implementing and evaluating the proposed CyberShield AI
-        cybersecurity framework.
+        A systematic experimental approach for implementing and evaluating the public CyberShield AI network-monitoring and attack-classification system.
     </p>
 
     <div class="panel">
         <h2>1. Research Design</h2>
         <p>
-            This research follows an experimental, prototype-based approach. A CIC-IoT-style merged CSV dataset was used to train a compact 34-class Random Forest model. The current holdout evaluation reported approximately 64.05% accuracy and 63.59% weighted F1. These results are preliminary: the current split is not grouped by capture file, and live sensor feature extraction is approximate. A leakage-aware evaluation and per-class analysis are required before stronger claims can be made.
+            This research implements a public monitoring pipeline: a passive Scapy sensor extracts 39 flow-window features, a deployed Flask API loads a 34-class Random Forest model from Hugging Face, and a public dashboard displays stored predictions. Controlled traffic-generation and sensor-to-API checks were previously performed. The recorded holdout metrics are approximately 64.05% accuracy and 63.59% weighted F1; this split is not grouped by source file, and sensor feature extraction remains approximate.
         </p>
     </div>
 
@@ -228,7 +226,7 @@
     <div class="panel">
         <h2>5. Model Training and Validation</h2>
         <p>
-            The current model uses a holdout split. Its preliminary evaluation reported approximately 64.05% accuracy and 63.59% weighted F1. This is not yet a leakage-aware evaluation: records have not been split by source file or capture session.
+            The current model uses a random stratified holdout split and reports approximately 64.05% accuracy and 63.59% weighted F1. A separate group-by-source-file evaluation script has been added but has not yet been executed on the full local dataset. Live sensor predictions are functional integration evidence, not a substitute for labelled ground-truth evaluation.
         </p>
 
         <ul>
