@@ -25,6 +25,15 @@ def init_db():
             )
         """)
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS alert_status (
+                event_id INTEGER PRIMARY KEY,
+                status TEXT NOT NULL DEFAULT 'OPEN',
+                note TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY(event_id) REFERENCES security_events(id)
+            )
+        """)
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS prevention_actions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 event_id INTEGER NOT NULL,
@@ -109,6 +118,40 @@ def update_prevention_action(action_id, expected_status, new_status):
             "SELECT * FROM prevention_actions WHERE id = ?", (action_id,)
         ).fetchone()
         return dict(row), None
+
+
+def set_alert_status(event_id, status, note=""):
+    if status not in {"ACKNOWLEDGED", "RESOLVED", "OPEN"}:
+        return None, "invalid_status"
+    init_db()
+    with get_connection() as conn:
+        event = conn.execute("SELECT id FROM security_events WHERE id = ?", (event_id,)).fetchone()
+        if not event:
+            return None, "event_not_found"
+        conn.execute("""
+            INSERT INTO alert_status (event_id, status, note, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(event_id) DO UPDATE SET
+                status = excluded.status,
+                note = excluded.note,
+                updated_at = excluded.updated_at
+        """, (event_id, status, note, datetime.now().isoformat()))
+        row = conn.execute("SELECT * FROM alert_status WHERE event_id = ?", (event_id,)).fetchone()
+        return dict(row), None
+
+
+def get_alerts(limit=100):
+    init_db()
+    with get_connection() as conn:
+        rows = conn.execute("""
+            SELECT e.*, COALESCE(a.status, 'OPEN') AS alert_status,
+                   COALESCE(a.note, '') AS alert_note, a.updated_at AS alert_updated_at
+            FROM security_events e
+            LEFT JOIN alert_status a ON a.event_id = e.id
+            WHERE e.is_attack = 1
+            ORDER BY e.id DESC LIMIT ?
+        """, (limit,)).fetchall()
+        return [dict(row) for row in rows]
 
 
 def get_prevention_actions(limit=50):
