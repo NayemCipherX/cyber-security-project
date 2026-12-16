@@ -154,22 +154,17 @@
     <div class="panel">
         <h2>2. Dataset Selection</h2>
         <p>
-            The experiment will use a publicly available
-            cybersecurity dataset containing examples of
-            normal and malicious activity.
+            The implemented experiment uses the merged CIC-IoT-style CSV dataset supplied for this project. It contains BENIGN traffic and multiple labelled attack classes. The local dataset contains 63 merged CSV files; some files require malformed-row handling.
         </p>
 
         <ul>
-            <li><strong>CICIDS2017:</strong> Network traffic data containing benign activity and multiple attack categories.</li>
-            <li><strong>UNSW-NB15:</strong> Network traffic dataset designed for intrusion detection research.</li>
-            <li><strong>NSL-KDD:</strong> An established dataset used in network intrusion detection experiments.</li>
+            <li><strong>Dataset:</strong> Merged CIC-IoT-style network traffic CSV files.</li>
+            <li><strong>Target:</strong> The <code>Label</code> column, including BENIGN and attack labels.</li>
+            <li><strong>Model input:</strong> 39 numeric features used by the compact Random Forest pipeline.</li>
         </ul>
 
         <p class="note">
-            The final experiment will select a suitable dataset
-            based on availability, relevance, licensing and
-            research objectives. These datasets are alternatives,
-            not a claim that all three have already been tested.
+            The current model was trained on a sampled dataset (up to 3,000 records per class) to keep the artifact compact enough for the free hosting environment.
         </p>
     </div>
 
@@ -193,9 +188,7 @@
     <div class="panel">
         <h2>4. Algorithm Selection</h2>
         <p>
-            Suitable classification algorithms will be
-            considered for identifying patterns in the
-            prepared dataset.
+            A compact Random Forest classifier was selected and trained for the current public prototype. Other algorithms below are background alternatives and were not used to produce the deployed model.
         </p>
 
         <div class="method-step">
@@ -235,11 +228,7 @@
     <div class="panel">
         <h2>5. Model Training and Validation</h2>
         <p>
-            The prepared dataset will be divided into
-            training and testing subsets. The training
-            subset will be used to fit the model, while
-            the testing subset will evaluate its performance
-            on previously unseen records.
+            The current model uses a holdout split. Its preliminary evaluation reported approximately 64.05% accuracy and 63.59% weighted F1. This is not yet a leakage-aware evaluation: records have not been split by source file or capture session.
         </p>
 
         <ul>
