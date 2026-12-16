@@ -12,11 +12,13 @@ This is an academic research prototype. It must not be described as production-g
 
 - [x] Random Forest model trained and hosted on Hugging Face.
 - [x] Flask API deployed on Render Free.
-- [x] API routes currently implemented: `/`, `/health`, `/predict`, `/test-predict`, `/simulate`, `/events`, `/stats`.
+- [x] API routes implemented: `/`, `/health`, `/predict`, `/test-predict`, `/simulate`, `/events`, `/stats`, `/alerts`, alert status routes, prevention simulation routes and `/analytics`.
 - [x] Model prediction uses the model's named 39-feature DataFrame.
-- [x] SQLite `security_events` table and event/statistics queries.
+- [x] SQLite `security_events`, `alert_status`, and `prevention_actions` tables; event, status, workflow, statistics and analytics queries.
+- [x] Database connections enforce SQLite foreign keys; local maintenance clear removes dependent rows safely.
 - [x] Passive Scapy sensor sends flow-window metadata to the prediction API; packet payloads and IP addresses are not uploaded.
-- [x] Dashboard fetches live events, stats, and health; includes clearly labelled demo simulation, synthetic AI test, search/filter, CSV export, local hide/clear view, rolling seven-day chart, alert acknowledgement/resolution/reopen and prevention simulation controls.
+- [x] Dashboard fetches live events, stats, health and analytics; includes clearly labelled demo simulation, synthetic AI test, search/filter, CSV export, local hide/clear view, rolling seven-day chart, class/source breakdowns, alert acknowledgement/resolution/reopen and prevention simulation controls.
+- [x] Added automated database/workflow test suite and GitHub Actions CI; latest CI run must be checked for final success.
 - [x] GitHub Pages website, project information pages, methodology, architecture, workflow, documentation and README.
 - [x] Website/dashboard dark-blue visual identity and responsive styling work has been added.
 - [x] AWS-free local/public demo path exists.
@@ -42,13 +44,14 @@ This is an academic research prototype. It must not be described as production-g
 ### Phase 3 — Analytics
 - [x] Replace weekday aggregation with a rolling seven-day event chart based on event timestamps.
 - [x] Chart values are sourced from API events and show zero for days without events.
-- [ ] Add attack-vs-benign trends, class distribution, severity/source breakdown and recent activity.
+- [x] Add class distribution and source breakdown using API-backed analytics.
+- [ ] Add a dedicated attack-vs-benign trend visualization and verify empty/offline states in browser.
 - [x] Clearly label synthetic tests and demo simulations separately from real sensor predictions.
 - [ ] Verify empty/offline states in a live browser test.
 
 ### Phase 4 — Model evaluation and data quality
-- [ ] Build a reproducible evaluation report using a group-by-file/capture split where possible to reduce leakage.
-- [ ] Report per-class precision, recall, F1, macro-F1, weighted-F1, confusion matrix and false-positive rate.
+- [x] Add reproducible group-by-source-file evaluation script `backend/evaluate_grouped.py`; execute it locally with the user's full dataset and archive the resulting report.
+- [x] Evaluation script outputs per-class precision/recall/F1, macro-F1, weighted-F1, confusion matrix and benign false-positive rate; measured report still pending dataset execution.
 - [ ] Check malformed CSV handling, class imbalance and feature alignment between training and sensor.
 - [ ] Keep model limitations visible; do not claim improved accuracy until measured.
 - [ ] Retrain only after evaluation and compare against the current model.
@@ -60,14 +63,14 @@ This is an academic research prototype. It must not be described as production-g
 - [ ] Add pagination/limits and graceful handling for empty or unavailable API data.
 
 ### Phase 6 — Security hardening
-- [ ] Add rate limiting and request validation.
-- [ ] Add authentication/authorization before any user-specific/admin actions are exposed.
+- [x] Add lightweight in-process rate limiting to public POST endpoints and retain strict request validation. This is not distributed/production rate limiting.
+- [ ] Add authentication/authorization before any user-specific/admin actions are exposed. Public state-changing routes are still not authenticated; do not treat the prototype as production-safe.
 - [ ] Protect state-changing endpoints; keep CORS restrictive.
 - [ ] Ensure public endpoints cannot delete audit records or perform real blocking.
 - [ ] Review secrets, logs, error responses and deployment configuration.
 
 ### Phase 7 — Documentation and academic package
-- [ ] Update README, architecture, workflow, methodology, features and system documentation to match the final implementation. (System documentation updated for alert and prevention routes.)
+- [x] Update README and system documentation for alert, prevention and analytics routes; remaining architecture, workflow, methodology and feature-page cross-check is pending.
 - [ ] Document API routes, database schema, sensor setup, model evaluation and limitations.
 - [ ] Prepare setup guide, test cases/results, screenshots, final report and presentation/demo script.
 - [ ] Mark AWS components accurately as planned until actually configured.
@@ -79,7 +82,7 @@ This is an academic research prototype. It must not be described as production-g
 - [ ] Do not claim SNS, AWS storage, EC2 or RDS are implemented before verified deployment.
 
 ### Phase 9 — Final integration and release audit
-- [ ] Run automated syntax, unit, API, integration and browser checks.
+- [ ] Run automated syntax, unit, API, integration and browser checks; CI currently added but final green run still pending.
 - [ ] Verify GitHub Pages, Render health/model status and Hugging Face model loading.
 - [ ] Test sensor-to-API-to-database-to-dashboard flow.
 - [ ] Test prevention and acknowledgement workflows end-to-end.
