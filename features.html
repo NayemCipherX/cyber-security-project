@@ -105,27 +105,21 @@
         <div class="feature-card">
             <h2>AI Threat Detection</h2>
             <p>
-                Uses Python-based Machine Learning techniques
-                to analyze security data and classify suspicious
-                activities as potential threats.
+                Uses the trained 34-class Random Forest research model to classify 39 numeric network-traffic features. Results are experimental and may include false positives and false negatives.
             </p>
         </div>
 
         <div class="feature-card">
             <h2>AWS Cloud Security</h2>
             <p>
-                Explores AWS services including S3, RDS, IAM
-                and EC2 to support secure storage, access
-                management and cloud infrastructure.
+                AWS S3, RDS, IAM, EC2 and SNS are planned cloud-integration components. They are not connected in the current live prototype.
             </p>
         </div>
 
         <div class="feature-card">
             <h2>Automated Alerts</h2>
             <p>
-                Integrates the proposed AWS SNS notification
-                workflow to send alerts when security events
-                meet defined threat conditions.
+                The current dashboard displays API-recorded detections and demo scenarios. AWS SNS email/SMS notifications are planned, not implemented.
             </p>
         </div>
 
@@ -141,9 +135,7 @@
         <div class="feature-card">
             <h2>Controlled Prevention</h2>
             <p>
-                Investigates controlled response mechanisms
-                for selected security events, with appropriate
-                authorization and safeguards.
+                Automatic blocking or traffic modification is not implemented. The current sensor is passive; controlled prevention is future work after validation and authorization.
             </p>
         </div>
 
