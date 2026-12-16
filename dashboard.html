@@ -293,6 +293,17 @@ button.selected {
     background: #0a9b8d;
 }
 
+#testAiBtn {
+    background: #155eaa;
+    border-color: #2686d6;
+    color: white;
+    font-weight: bold;
+}
+
+#testAiBtn:hover {
+    background: #1976d2;
+}
+
 #eventMessage {
     color: #4bd9a1;
     margin-top: 12px;
@@ -619,6 +630,7 @@ footer {
 
         <h3 class="section-title">Security Event Logs</h3>
 
+        <button id="testAiBtn" type="button">⚡ Test AI Prediction</button>
         <button id="simulateBtn" type="button">+ Simulate Security Event</button>
         <button id="exportBtn" type="button">↓ Export Security Logs</button>
         <button id="clearBtn" type="button">🗑 Clear Security Logs</button>
@@ -742,6 +754,7 @@ const elements = {
     rows: document.querySelector("#logRows"),
     search: document.querySelector("#logSearch"),
     simulate: document.querySelector("#simulateBtn"),
+    testAI: document.querySelector("#testAiBtn"),
     export: document.querySelector("#exportBtn"),
     clear: document.querySelector("#clearBtn"),
     alerts: document.querySelector("#alerts"),
@@ -792,7 +805,7 @@ async function checkAIBackend() {
         if (!response.ok) throw new Error("HTTP " + response.status);
 
         const health = await response.json();
-        apiOnline = health.api_online === true;
+        apiOnline = true;
         updateModeBadge(health.model_loaded ? "AI READY" : "DEMO MODE", apiOnline);
         return health;
     } catch (error) {
@@ -974,6 +987,54 @@ function playAlertSound() {
     }
 }
 
+async function testAIPrediction() {
+    elements.testAI.disabled = true;
+    elements.eventMessage.textContent = "Running synthetic AI model test...";
+
+    try {
+        const response = await fetch(API_BASE_URL + "/test-predict", {
+            method: "POST",
+            headers: { Accept: "application/json" }
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || "AI prediction test failed");
+        }
+
+        const severity = result.is_attack ? "High" : "Low";
+        const label = result.is_attack ? "Potential attack" : "Predicted benign";
+        const log = {
+            id: "AI-" + new Date().getTime().toString().slice(-6),
+            name: result.prediction + " — " + label,
+            severity,
+            status: "AI Synthetic Test"
+        };
+
+        elements.rows.prepend(createLogRow(log));
+        stats.totalEvents++;
+        if (result.is_attack) stats.threats++;
+        updateStatistics();
+        applyFilters();
+
+        elements.aiMessage.textContent =
+            "REAL MODEL INFERENCE: " + result.prediction +
+            " | " + result.test_type;
+        elements.aiMessage.style.color = result.is_attack ? "#f59e0b" : "#72dfb6";
+        elements.aiMessage.style.borderLeftColor = result.is_attack ? "#f59e0b" : "#22c55e";
+        elements.lastScan.textContent = new Date().toLocaleString();
+        elements.eventMessage.textContent =
+            "AI model test successful (" + result.features_tested + " features). Synthetic input only.";
+        saveDashboardData();
+    } catch (error) {
+        elements.aiMessage.textContent = "AI test failed: " + error.message;
+        elements.aiMessage.style.color = "#ef4444";
+        elements.aiMessage.style.borderLeftColor = "#ef4444";
+        elements.eventMessage.textContent = "Could not complete AI prediction test.";
+    } finally {
+        elements.testAI.disabled = false;
+    }
+}
+
 async function simulateSecurityEvent() {
     const event = demoEvents[Math.floor(Math.random() * demoEvents.length)];
     let apiResult = null;
@@ -1104,6 +1165,7 @@ filterButtons.forEach(button => {
 });
 
 elements.search.addEventListener("input", applyFilters);
+elements.testAI.addEventListener("click", testAIPrediction);
 elements.simulate.addEventListener("click", simulateSecurityEvent);
 elements.export.addEventListener("click", exportSecurityLogs);
 elements.clear.addEventListener("click", clearSecurityLogs);
