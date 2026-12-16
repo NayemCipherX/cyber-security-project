@@ -457,6 +457,12 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
 .prevention-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #1b304d;border-radius:12px;background:#0a1425}
 .prevention-action small{display:block;color:#91a4c1;margin-top:4px}
 .prevention-action button{margin:3px}
+.demo-tools{border:1px dashed #35516f;border-radius:10px;padding:14px;margin-bottom:15px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.demo-tools strong{color:#42caff;font-size:12px;letter-spacing:.08em}.demo-tools p{flex-basis:100%;margin:0}
+.alert-card{padding:12px 0;border-bottom:1px solid #1b304d;display:grid;gap:8px}
+.alert-card:last-child{border-bottom:0}.alert-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.alert-actions{display:flex;gap:7px;flex-wrap:wrap}.alert-actions button{font-size:12px;padding:7px 10px}
+.alert-status{font-size:11px;color:#42caff;border:1px solid #294767;border-radius:12px;padding:4px 8px}
 
 </style>
 </head>
@@ -588,9 +594,10 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
         <!-- RECENT ALERTS -->
         <div class="panel" id="alerts">
 
-            <h3 class="section-title">Recent Alerts</h3>
+            <h3 class="section-title">Recent Alerts & Acknowledgement</h3>
+            <p class="muted">Review, acknowledge, resolve or reopen recorded AI/sensor alerts. Demo events remain labelled separately.</p>
 
-            <p class="muted" id="initialAlerts">Loading alerts from the live API...</p>
+            <div id="alertList" aria-live="polite"><p class="muted">Loading live alerts...</p></div>
 
         </div>
 
@@ -658,12 +665,16 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
 
         <h3 class="section-title">Security Event Logs</h3>
 
-        <button id="testAiBtn" type="button">⚡ Test AI Prediction</button>
-        <button id="simulateBtn" type="button">+ Simulate Security Event</button>
+        <div class="demo-tools">
+            <strong>DEMO / TEST TOOLS</strong>
+            <p class="muted">Synthetic model test and labelled sample events only. These do not generate real attacks.</p>
+            <button id="testAiBtn" type="button">⚡ Run Synthetic AI Test</button>
+            <button id="simulateBtn" type="button">+ Add Sample Demo Event</button>
+        </div>
         <button id="exportBtn" type="button">↓ Export Security Logs</button>
         <button id="clearBtn" type="button">🗑 Clear Current View</button>
         <p id="eventMessage" aria-live="polite">
-            Ready to simulate a demo event.
+            Demo tools are for controlled demonstration only; they do not represent live attacks.
         </p>
 
         
@@ -748,6 +759,7 @@ const elements = {
     export: document.querySelector("#exportBtn"),
     clear: document.querySelector("#clearBtn"),
     alerts: document.querySelector("#alerts"),
+    alertList: document.querySelector("#alertList"),
     eventMessage: document.querySelector("#eventMessage"),
     aiBadge: document.querySelector("#aiEngineBadge"),
     topBadge: document.querySelector("#topModeBadge"),
@@ -935,28 +947,71 @@ function createLogRow(event) {
     return row;
 }
 
-function renderAlerts(events) {
-    elements.alerts.querySelectorAll(".activity, #initialAlerts").forEach(item => item.remove());
-    const recent = events.filter(event => Boolean(event.is_attack)).slice(0, 4);
-    if (!recent.length) {
-        const empty = document.createElement("p");
-        empty.className = "muted";
-        empty.textContent = "No attack alerts recorded by the API.";
-        elements.alerts.appendChild(empty);
-        return;
+async function updateAlertStatus(eventId, action) {
+    const note = window.prompt("Optional analyst note (max 240 characters):", "") ?? null;
+    if (note === null) return;
+    try {
+        const response = await fetch(API_BASE_URL + "/alerts/" + action, {
+            method: "POST",
+            headers: {"Content-Type":"application/json", Accept:"application/json"},
+            body: JSON.stringify({event_id:eventId, note})
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Alert update failed");
+        elements.eventMessage.textContent = result.message;
+        await loadAlerts();
+    } catch (error) {
+        elements.eventMessage.textContent = "Alert update failed: " + error.message;
     }
-    recent.forEach(event => {
-        const item = document.createElement("div");
-        item.className = "activity";
-        const name = document.createElement("span");
-        name.textContent = event.prediction || event.event_name || "Potential threat";
-        const badge = document.createElement("span");
-        const severity = severityFor(event);
-        badge.className = "severity " + severityClass(severity);
-        badge.textContent = severity.toUpperCase();
-        item.append(name, badge);
-        elements.alerts.appendChild(item);
-    });
+}
+
+async function loadAlerts() {
+    try {
+        const response = await fetch(API_BASE_URL + "/alerts", {headers:{Accept:"application/json"}, cache:"no-store"});
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.alerts)) throw new Error(result.error || "Invalid alert response");
+        elements.alertList.replaceChildren();
+        const alerts = result.alerts.slice(0, 8);
+        if (!alerts.length) {
+            const empty = document.createElement("p");
+            empty.className = "muted";
+            empty.textContent = "No attack alerts recorded by the API.";
+            elements.alertList.appendChild(empty);
+            return;
+        }
+        alerts.forEach(alert => {
+            const card = document.createElement("div");
+            card.className = "alert-card";
+            const meta = document.createElement("div");
+            meta.className = "alert-meta";
+            const name = document.createElement("strong");
+            name.textContent = "EVT-" + alert.id + " · " + (alert.prediction || alert.event_name || "Potential threat");
+            const status = document.createElement("span");
+            status.className = "alert-status";
+            status.textContent = alert.alert_status || "OPEN";
+            meta.append(name, status);
+            const detail = document.createElement("small");
+            detail.className = "muted";
+            detail.textContent = severityFor(alert) + " · " + (alert.source || "Unknown source") +
+                (alert.alert_note ? " · Note: " + alert.alert_note : "");
+            const actions = document.createElement("div");
+            actions.className = "alert-actions";
+            const addAction = (label, action) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = label;
+                button.addEventListener("click", () => updateAlertStatus(alert.id, action));
+                actions.appendChild(button);
+            };
+            if (alert.alert_status !== "ACKNOWLEDGED" && alert.alert_status !== "RESOLVED") addAction("Acknowledge", "acknowledge");
+            if (alert.alert_status !== "RESOLVED") addAction("Resolve", "resolve");
+            if (alert.alert_status !== "OPEN") addAction("Reopen", "reopen");
+            card.append(meta, detail, actions);
+            elements.alertList.appendChild(card);
+        });
+    } catch (error) {
+        elements.alertList.textContent = "Live alerts unavailable: " + error.message;
+    }
 }
 
 function renderChart(events) {
@@ -990,7 +1045,6 @@ function renderDashboard(stats) {
     elements.threats.textContent = Number(stats.attacks_detected || 0).toLocaleString();
     const critical = visible.filter(event => String(severityFor(event)).toLowerCase() === "critical").length;
     elements.critical.textContent = String(critical).padStart(2, "0");
-    renderAlerts(visible);
     renderChart(visible);
     applyFilters();
     elements.lastScan.textContent = new Date().toLocaleString();
@@ -1010,6 +1064,7 @@ async function refreshDashboard() {
         }
         apiEvents = eventsData.events;
         renderDashboard(statsData.statistics || {});
+        await loadAlerts();
         apiOnline = true;
         updateModeBadge();
         elements.aiMessage.textContent = "Live API events are synchronized. Sensor predictions appear here automatically.";
@@ -1147,6 +1202,7 @@ checkAIBackend();
 refreshDashboard();
 window.setInterval(checkAIBackend, 60000);
 window.setInterval(refreshDashboard, 10000);
+window.setInterval(loadAlerts, 15000);
 </script>
     <div id="cyber-cursor" aria-hidden="true"></div><script>
 (()=>{const cursor=document.getElementById('cyber-cursor');if(!cursor||!matchMedia('(pointer:fine)').matches||matchMedia('(prefers-reduced-motion:reduce)').matches)return;let x=innerWidth/2,y=innerHeight/2,tx=x,ty=y,raf=0;document.body.classList.add('cursor-ready');function move(){x+=(tx-x)*.22;y+=(ty-y)*.22;cursor.style.left=x+'px';cursor.style.top=y+'px';raf=requestAnimationFrame(move)}window.addEventListener('pointermove',e=>{tx=e.clientX;ty=e.clientY;cursor.style.opacity='1';if(!raf)move()},{passive:true});document.addEventListener('pointerover',e=>{if(e.target.closest('a,button,.card,.stat,.panel'))document.body.classList.add('cursor-active');else document.body.classList.remove('cursor-active')});document.addEventListener('pointerout',e=>{if(!e.relatedTarget)cursor.style.opacity='0'});})();
