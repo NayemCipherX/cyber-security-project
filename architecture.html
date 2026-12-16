@@ -136,11 +136,7 @@
     <div class="panel">
         <h2>1. Architecture Overview</h2>
         <p>
-            The proposed architecture follows a layered design.
-            Each layer has a specific responsibility, allowing
-            the system to separate data collection, intelligent
-            analysis, cloud resource management and security
-            notification.
+            The current public architecture consists of a network sensor, HTTPS Flask prediction API, Hugging Face-hosted Random Forest model, SQLite event store and GitHub Pages dashboard. AWS cloud storage and SNS notifications are planned extensions, not part of the live data path.
         </p>
     </div>
 
@@ -199,8 +195,7 @@
         </div>
 
         <p class="note">
-            Note: This diagram represents the proposed architecture.
-            The complete backend and AWS integration are not yet deployed.
+            The sensor, Flask API, hosted model and public dashboard are deployed and connected. AWS S3/RDS/IAM/SNS are planned and are not connected to the current live path.
         </p>
     </div>
 
