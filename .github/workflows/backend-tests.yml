@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "backend/**"
+      - "dashboard.html"
       - ".github/workflows/backend-tests.yml"
   pull_request:
     paths:
