@@ -559,25 +559,7 @@ footer {
 
             <h3 class="section-title">Recent Alerts</h3>
 
-            <div class="activity">
-                <span>Suspicious login</span>
-                <span class="severity high">HIGH</span>
-            </div>
-
-            <div class="activity">
-                <span>Unusual traffic</span>
-                <span class="severity medium">MEDIUM</span>
-            </div>
-
-            <div class="activity">
-                <span>Access violation</span>
-                <span class="severity critical">CRITICAL</span>
-            </div>
-
-            <div class="activity">
-                <span>Failed login attempt</span>
-                <span class="severity low">LOW</span>
-            </div>
+            <p class="muted" id="initialAlerts">Loading alerts from the live API...</p>
 
         </div>
 
@@ -685,44 +667,7 @@ footer {
                     </tr>
                 </thead>
 
-                <tbody id="logRows">
-
-                    <tr data-severity="Critical">
-                        <td>EVT-001</td>
-                        <td>Unauthorized access attempt</td>
-                        <td><span class="severity critical">Critical</span></td>
-                        <td>Detected</td>
-                    </tr>
-
-                    <tr data-severity="High">
-                        <td>EVT-002</td>
-                        <td>Suspicious login activity</td>
-                        <td><span class="severity high">High</span></td>
-                        <td>Detected</td>
-                    </tr>
-
-                    <tr data-severity="Medium">
-                        <td>EVT-003</td>
-                        <td>Unusual network traffic</td>
-                        <td><span class="severity medium">Medium</span></td>
-                        <td>Reviewing</td>
-                    </tr>
-
-                    <tr data-severity="High">
-                        <td>EVT-004</td>
-                        <td>Multiple failed login attempts</td>
-                        <td><span class="severity high">High</span></td>
-                        <td>Detected</td>
-                    </tr>
-
-                    <tr data-severity="Medium">
-                        <td>EVT-005</td>
-                        <td>Unusual access pattern</td>
-                        <td><span class="severity medium">Medium</span></td>
-                        <td>Reviewing</td>
-                    </tr>
-
-                </tbody>
+                <tbody id="logRows">\n                    <tr><td colspan="4">Loading security events from the live API...</td></tr>\n                </tbody>
 
             </table>
 
@@ -734,7 +679,7 @@ footer {
     <!-- FOOTER -->
     <footer>
         CyberShield AI | Academic Research Project |
-        Dashboard demonstration with sample data
+        Live API monitoring | Experimental AI research prototype
     </footer>
 
 </main>
@@ -788,7 +733,7 @@ function severityClass(value) {
 }
 
 function updateModeBadge() {
-    const label = !apiOnline ? "API OFFLINE" : (modelLoaded ? "AI READY" : "DEMO MODE");
+    const label = !apiOnline ? "API OFFLINE" : (modelLoaded ? "AI MODEL LOADED" : "DEMO MODE");
     elements.aiBadge.textContent = label;
     elements.aiBadge.className = "severity " + (apiOnline && modelLoaded ? "low" : "medium");
     elements.topBadge.textContent = "● " + label;
@@ -826,7 +771,7 @@ function createLogRow(event) {
 }
 
 function renderAlerts(events) {
-    elements.alerts.querySelectorAll(".activity").forEach(item => item.remove());
+    elements.alerts.querySelectorAll(".activity, #initialAlerts").forEach(item => item.remove());
     const recent = events.filter(event => Boolean(event.is_attack)).slice(0, 4);
     if (!recent.length) {
         const empty = document.createElement("p");
