@@ -24,13 +24,13 @@ This is an academic research prototype. It must not be described as production-g
 ## Remaining work — execute in this order
 
 ### Phase 1 — Controlled prevention workflow (next task)
-- [ ] Add a database table for prevention actions/audit history.
-- [ ] Add request, approve, and rollback endpoints for a **simulated block action only**.
-- [ ] Require explicit approval before marking a target as blocked.
+- [x] Add a database table for prevention actions/audit history.
+- [x] Add request, approve, and rollback endpoints for a **simulated block action only**.
+- [x] Require explicit approval before marking a target as blocked.
 - [ ] Do not change the host firewall, router, cloud security groups, or any real network control.
-- [ ] Add allowlist/validation, status transitions, timestamps, actor/reason fields and audit history.
-- [ ] Add dashboard controls and an action history panel.
-- [ ] Test unauthorized, invalid, duplicate, approve, rollback and failure paths.
+- [x] Add request validation, status transitions, timestamps, reason fields and action history. (Actor authentication remains pending.)
+- [x] Add dashboard controls and an action history panel.
+- [ ] Test invalid input, duplicate transitions, approve, rollback and failure paths. Authentication/unauthorized tests are pending because authentication is not implemented.
 
 ### Phase 2 — Alert acknowledgement
 - [ ] Add an alert acknowledgement table and API.
