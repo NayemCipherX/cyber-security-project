@@ -29,8 +29,8 @@ The feature extractor is approximate and not guaranteed to reproduce the origina
 - 39-feature JSON prediction endpoint.
 - Passive Scapy sensor for authorized monitoring.
 - API health and synthetic model-test endpoints.
-- Server-side event and statistics endpoints.
-- Live dashboard event synchronization and alert list.
+- Server-side event, alert-status, prevention-simulation and analytics endpoints.
+- Live dashboard event synchronization, alert acknowledgement/resolution, simulated prevention workflow, rolling seven-day analytics, attack-class and source breakdowns.
 - Severity filters, search, CSV export, and local view hiding.
 - Demo simulation clearly separated from real model inference.
 
@@ -43,8 +43,13 @@ The feature extractor is approximate and not guaranteed to reproduce the origina
 | POST | `/simulate` | Stores a labelled demo event; does not run the model |
 | GET | `/events` | Latest recorded events |
 | GET | `/stats` | Event totals, attacks, and benign count |
+| GET | `/alerts` | Attack events with OPEN/ACKNOWLEDGED/RESOLVED status |
+| POST | `/alerts/acknowledge`, `/alerts/resolve`, `/alerts/reopen` | Update alert workflow status and optional note |
+| GET | `/prevention/actions` | Simulated prevention history |
+| POST | `/prevention/request`, `/prevention/approve`, `/prevention/rollback` | Approval-based simulated action lifecycle; no real blocking |
+| GET | `/analytics?days=7` | Daily totals and prediction/source distributions |
 
-The public API does not expose a remote event-delete endpoint. The dashboard's **Clear Current View** hides already-seen event IDs in that browser; it does not erase server records.
+The API applies a lightweight in-memory rate limit to public POST routes. This is an abuse guard for a single-instance prototype, not production-grade distributed rate limiting. The public API does not expose a remote event-delete endpoint. The dashboard's **Clear Current View** hides already-seen event IDs in that browser; it does not erase server records.
 
 **Public demo security note:** The API currently has no user authentication, role-based authorization, or production rate-limiting layer. Do not submit personal, confidential, or sensitive network data. The service is intended for an academic demonstration, not as a trusted multi-user security monitoring platform.
 
@@ -69,7 +74,9 @@ Training is an offline task; the full CSV dataset is not loaded by the public AP
 - Model artifact: Hugging Face Hub.
 - No paid Render plan or AWS resources are required for the current demonstration.
 
-**Persistence warning:** The current API uses SQLite in the service filesystem. On Render Free, local filesystem data is not durable across all redeploy/restart scenarios. Treat the hosted event history as demonstration data, not a permanent audit archive. A persistent database requires a separately configured storage service and may have a cost.
+**Persistence warning:** The current API uses SQLite in the service filesystem. It includes `security_events`, `alert_status`, and `prevention_actions` tables. The `/analytics` endpoint reports daily totals and top class/source distributions. The dashboard includes alert workflow controls and clearly labelled simulation-only prevention actions. The public prototype still has no authentication or role-based authorization; state-changing endpoints must not be treated as private admin controls.
+
+The current API uses SQLite in the service filesystem. On Render Free, local filesystem data is not durable across all redeploy/restart scenarios. Treat the hosted event history as demonstration data, not a permanent audit archive. A persistent database requires a separately configured storage service and may have a cost.
 
 ## Known limitations / future work
 - Improve model validation using a split grouped by source file or capture session; report per-class precision/recall, macro-F1, confusion matrix, and false-positive rate.
