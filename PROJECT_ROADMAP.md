@@ -18,7 +18,7 @@ This is an academic research prototype. It must not be described as production-g
 - [x] Database connections enforce SQLite foreign keys; local maintenance clear removes dependent rows safely.
 - [x] Passive Scapy sensor sends flow-window metadata to the prediction API; packet payloads and IP addresses are not uploaded.
 - [x] Dashboard fetches live events, stats, health and analytics; includes clearly labelled demo simulation, synthetic AI test, search/filter, CSV export, local hide/clear view, rolling seven-day chart, class/source breakdowns, alert acknowledgement/resolution/reopen and prevention simulation controls.
-- [x] Added automated database/workflow test suite and GitHub Actions CI; latest CI run must be checked for final success.
+- [x] Added automated database/workflow and dashboard HTML/JavaScript regression tests; latest Backend tests run passed on commit 159597782dfc23d0b78e403fe97bb37870a2accb.
 - [x] GitHub Pages website, project information pages, methodology, architecture, workflow, documentation and README.
 - [x] Website/dashboard dark-blue visual identity and responsive styling work has been added.
 - [x] AWS-free local/public demo path exists.
@@ -57,7 +57,7 @@ This is an academic research prototype. It must not be described as production-g
 - [ ] Retrain only after evaluation and compare against the current model.
 
 ### Phase 5 — Storage and reliability
-- [ ] Confirm Render Free SQLite persistence limitations in deployment.
+- [x] Confirmed current Render service is Free and uses ephemeral filesystem; SQLite event records can be lost on redeploy, restart, or idle spin-down. This is not durable storage. [Render Free limitations](https://render.com/docs/free).
 - [ ] Keep local SQLite for local demo; choose a durable hosted database only when a suitable free option/account is available.
 - [ ] Add safe database backup/export and restore instructions.
 - [ ] Add pagination/limits and graceful handling for empty or unavailable API data.
@@ -82,10 +82,14 @@ This is an academic research prototype. It must not be described as production-g
 - [ ] Do not claim SNS, AWS storage, EC2 or RDS are implemented before verified deployment.
 
 ### Phase 9 — Final integration and release audit
-- [ ] Run automated syntax, unit, API, integration and browser checks; CI currently added but final green run still pending.
-- [ ] Verify GitHub Pages, Render health/model status and Hugging Face model loading.
-- [ ] Test sensor-to-API-to-database-to-dashboard flow.
-- [ ] Test prevention and acknowledgement workflows end-to-end.
+- [x] Automated backend database/workflow tests and dashboard HTML/JavaScript syntax/ID regression checks passed in GitHub Actions.
+- [x] Latest backend commit 159597782dfc23d0b78e403fe97bb37870a2accb deployed successfully to Render (deployment dep-dche2e5g1s2s73dcanr0).
+- [x] Render logs confirm HTTP 200 for /health, /events, /stats, /alerts, /analytics?days=7 and /prevention/actions when loaded by GitHub Pages.
+- [ ] Complete browser interaction tests for alert and prevention POST workflows, sensor-to-API-to-database flow, and model loading.
+- [x] Verify latest GitHub Pages build and Render deployment; Render health check returned HTTP 200.
+- [ ] Independently verify model_loaded state and complete live prediction test.
+- [ ] Test sensor-to-API-to-database-to-dashboard flow end-to-end with the user's WSL sensor.
+- [ ] Test prevention and acknowledgement POST workflows end-to-end, including invalid transitions and refresh persistence.
 - [ ] Fix regressions, capture final evidence, tag/version the demo and publish final documentation.
 
 ## Important constraints
