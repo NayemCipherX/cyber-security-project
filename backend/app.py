@@ -2,6 +2,7 @@ import os
 from datetime import datetime
 
 import joblib
+import pandas as pd
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from huggingface_hub import hf_hub_download
@@ -84,7 +85,9 @@ def predict():
             if not all(np.isfinite(value) for value in values):
                 app.logger.warning("Rejected /predict request: non-finite feature value")
                 return jsonify({"error": "Feature values must be finite numbers"}), 400
-            row = np.asarray([values], dtype=np.float64)
+            # Keep the training feature names so sklearn preprocessing receives
+            # the same named columns used when the model was fitted.
+            row = pd.DataFrame([values], columns=features)
         except (TypeError, ValueError, OverflowError):
             app.logger.warning("Rejected /predict request: non-numeric feature value")
             return jsonify({"error": "All model features must be numeric"}), 400
@@ -102,7 +105,7 @@ def predict():
             "source": "Random Forest AI",
             "timestamp": datetime.now().isoformat()
         })
-    except Exception as exc:
+    except Exception:
         app.logger.exception("Prediction failed")
         return jsonify({"success": False, "error": "Prediction failed"}), 500
 
@@ -113,9 +116,8 @@ def test_predict():
     if model is None:
         return jsonify({"success": False, "error": "AI model is not loaded"}), 503
     try:
-        import numpy as np
         features = list(model.feature_names_in_)
-        row = np.zeros((1, len(features)), dtype=np.float64)
+        row = pd.DataFrame([[0.0] * len(features)], columns=features)
         prediction = str(model.predict(row)[0])
         return jsonify({
             "success": True,
@@ -160,7 +162,6 @@ def events():
 @app.route("/stats", methods=["GET"])
 def statistics():
     return jsonify({"success": True, "statistics": get_statistics()})
-
 
 
 if __name__ == "__main__":
