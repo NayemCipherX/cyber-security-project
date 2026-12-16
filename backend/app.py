@@ -6,9 +6,10 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from huggingface_hub import hf_hub_download
 
-from database import init_db, save_event, get_events, get_statistics, clear_events
+from database import init_db, save_event, get_events, get_statistics
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
 CORS(app, resources={r"/*": {"origins": [
     "https://nayemcipherx.github.io",
     "http://127.0.0.1:5500",
@@ -77,15 +78,18 @@ def predict():
             }), 400
         import numpy as np
         try:
-            row = np.asarray([[float(data[name]) for name in features]], dtype=np.float64)
-        except (TypeError, ValueError):
+            values = [float(data[name]) for name in features]
+            if not all(np.isfinite(value) for value in values):
+                return jsonify({"error": "Feature values must be finite numbers"}), 400
+            row = np.asarray([values], dtype=np.float64)
+        except (TypeError, ValueError, OverflowError):
             return jsonify({"error": "All model features must be numeric"}), 400
 
         prediction = str(model.predict(row)[0])
         is_attack = prediction.upper() != "BENIGN"
         save_event(
-            "Network traffic prediction", prediction, is_attack,
-            "High" if is_attack else "Info", "AI Model"
+            "Network traffic window", prediction, is_attack,
+            "High" if is_attack else "Info", "Passive Network Sensor"
         )
         return jsonify({
             "success": True,
@@ -153,11 +157,6 @@ def events():
 def statistics():
     return jsonify({"success": True, "statistics": get_statistics()})
 
-
-@app.route("/events", methods=["DELETE"])
-def delete_events():
-    clear_events()
-    return jsonify({"success": True, "message": "Security logs cleared"})
 
 
 if __name__ == "__main__":
