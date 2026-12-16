@@ -49,9 +49,9 @@ The feature extractor is approximate and not guaranteed to reproduce the origina
 | POST | `/prevention/request`, `/prevention/approve`, `/prevention/rollback` | Approval-based simulated action lifecycle; no real blocking |
 | GET | `/analytics?days=7` | Daily totals and prediction/source distributions |
 
-The API applies a lightweight in-memory rate limit to public POST routes. This is an abuse guard for a single-instance prototype, not production-grade distributed rate limiting. The public API does not expose a remote event-delete endpoint. The dashboard's **Clear Current View** hides already-seen event IDs in that browser; it does not erase server records.
+The API applies a lightweight in-memory rate limit to selected public POST routes. This is an abuse guard for a single-instance prototype, not production-grade distributed rate limiting. The public API does not expose a remote event-delete endpoint. The dashboard's **Clear Current View** hides already-seen event IDs in that browser; it does not erase server records.
 
-**Public demo security note:** The API currently has no user authentication, role-based authorization, or production rate-limiting layer. Do not submit personal, confidential, or sensitive network data. The service is intended for an academic demonstration, not as a trusted multi-user security monitoring platform.
+**Public demo security note:** The API currently has no user authentication or role-based authorization. Selected POST routes have a lightweight in-memory rate guard; this is not production-grade distributed rate limiting. Do not submit personal, confidential, or sensitive network data. The service is intended for an academic demonstration, not as a trusted multi-user security monitoring platform.
 
 ## Run the sensor (WSL / Linux)
 From the project root:
