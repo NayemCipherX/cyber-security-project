@@ -54,7 +54,8 @@ def packet_metadata(pkt):
     if IP in pkt:
         layer = pkt[IP]
         info.update(src=layer.src, dst=layer.dst, ttl=float(layer.ttl),
-                    proto=int(layer.proto), hdr_len=int(layer.ihl or 5) * 4, ip=True,\n                    igmp=(int(layer.proto) == 2))
+                    proto=int(layer.proto), hdr_len=int(layer.ihl or 5) * 4, ip=True,
+                    igmp=(int(layer.proto) == 2))
     elif IPv6 in pkt:
         layer = pkt[IPv6]
         info.update(src=layer.src, dst=layer.dst, ttl=float(layer.hlim),
@@ -129,7 +130,8 @@ def make_features(window):
         "UDP": int(any(p["l4"] == "UDP" for p in window)),
         "DHCP": int(bool(ports & APP_PORTS["DHCP"])),
         "ARP": int(any(p["arp"] for p in window)),
-        "ICMP": int(any(p["icmp"] for p in window)),\n        "IGMP": int(any(p["igmp"] for p in window)),
+        "ICMP": int(any(p["icmp"] for p in window)),
+        "IGMP": int(any(p["igmp"] for p in window)),
         "IPv": int(any(p["ip"] for p in window)),
         "LLC": int(any(p["llc"] for p in window)),
         "Tot sum": float(sum(sizes)),
@@ -204,7 +206,8 @@ def main():
     try:
         sniff(iface=args.interface, prn=lambda pkt: handle_packet(pkt, args), store=False)
     except KeyboardInterrupt:
-        print("\nSensor stopped. Windows sent:", sent_windows)
+        print("
+Sensor stopped. Windows sent:", sent_windows)
 
 
 if __name__ == "__main__":
