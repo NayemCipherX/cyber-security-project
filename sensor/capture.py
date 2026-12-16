@@ -206,8 +206,7 @@ def main():
     try:
         sniff(iface=args.interface, prn=lambda pkt: handle_packet(pkt, args), store=False)
     except KeyboardInterrupt:
-        print("
-Sensor stopped. Windows sent:", sent_windows)
+        print("\nSensor stopped. Windows sent:", sent_windows)
 
 
 if __name__ == "__main__":
