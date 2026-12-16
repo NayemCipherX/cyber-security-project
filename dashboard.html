@@ -1141,8 +1141,9 @@ async function refreshDashboard() {
             throw new Error("Unexpected API response");
         }
         apiEvents = eventsData.events;
+        renderPreventionEventOptions();
         renderDashboard(statsData.statistics || {});
-        await loadAlerts();
+        await Promise.all([loadAlerts(), loadPreventionActions()]);
         apiOnline = true;
         updateModeBadge();
         elements.aiMessage.textContent = "Live API events are synchronized. Sensor predictions appear here automatically.";
