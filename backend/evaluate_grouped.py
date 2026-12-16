@@ -56,7 +56,9 @@ def main():
                 for label, group in frame.groupby("Label"):
                     if not label or label.lower() == "nan":
                         continue
-                    left = max(0, args.per_file_class - len(per_class.get(label, [])))
+                    existing_parts = per_class.get(label, [])
+                    already_collected = sum(len(part) for part in existing_parts)
+                    left = max(0, args.per_file_class - already_collected)
                     if left:
                         sampled = group.sample(n=min(left, len(group)), random_state=42)
                         per_class.setdefault(label, []).append(sampled)
