@@ -10,7 +10,7 @@ from huggingface_hub import hf_hub_download
 from database import (
     init_db, save_event, get_events, get_statistics,
     create_prevention_action, update_prevention_action, get_prevention_actions,
-    set_alert_status, get_alerts
+    set_alert_status, get_alerts, get_analytics
 )
 
 app = Flask(__name__)
@@ -264,6 +264,17 @@ def events():
 @app.route("/stats", methods=["GET"])
 def statistics():
     return jsonify({"success": True, "statistics": get_statistics()})
+
+
+@app.route("/analytics", methods=["GET"])
+def analytics():
+    try:
+        days = int(request.args.get("days", 7))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "days must be an integer"}), 400
+    if days < 1 or days > 30:
+        return jsonify({"success": False, "error": "days must be between 1 and 30"}), 400
+    return jsonify({"success": True, "analytics": get_analytics(days)})
 
 
 if __name__ == "__main__":
