@@ -9,7 +9,8 @@ from huggingface_hub import hf_hub_download
 
 from database import (
     init_db, save_event, get_events, get_statistics,
-    create_prevention_action, update_prevention_action, get_prevention_actions
+    create_prevention_action, update_prevention_action, get_prevention_actions,
+    set_alert_status, get_alerts
 )
 
 app = Flask(__name__)
@@ -156,6 +157,43 @@ def simulate():
         "timestamp": datetime.now().isoformat()
     })
 
+
+
+@app.route("/alerts", methods=["GET"])
+def alerts():
+    return jsonify({"success": True, "alerts": get_alerts()})
+
+
+def update_alert(status):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "JSON object required"}), 400
+    try:
+        event_id = int(data.get("event_id"))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"success": False, "error": "A valid event_id is required"}), 400
+    note = data.get("note", "")
+    if not isinstance(note, str) or len(note.strip()) > 240:
+        return jsonify({"success": False, "error": "Note must be 240 characters or fewer"}), 400
+    result, error = set_alert_status(event_id, status, note.strip())
+    if error == "event_not_found":
+        return jsonify({"success": False, "error": "Security event not found"}), 404
+    return jsonify({"success": True, "alert": result, "message": "Alert status updated to " + status})
+
+
+@app.route("/alerts/acknowledge", methods=["POST"])
+def acknowledge_alert():
+    return update_alert("ACKNOWLEDGED")
+
+
+@app.route("/alerts/resolve", methods=["POST"])
+def resolve_alert():
+    return update_alert("RESOLVED")
+
+
+@app.route("/alerts/reopen", methods=["POST"])
+def reopen_alert():
+    return update_alert("OPEN")
 
 
 @app.route("/prevention/actions", methods=["GET"])
