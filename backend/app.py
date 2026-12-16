@@ -7,7 +7,10 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from huggingface_hub import hf_hub_download
 
-from database import (init_db, save_event, get_events, get_statistics,\n                      create_prevention_action, update_prevention_action,\n                      get_prevention_actions)
+from database import (
+    init_db, save_event, get_events, get_statistics,
+    create_prevention_action, update_prevention_action, get_prevention_actions
+)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
