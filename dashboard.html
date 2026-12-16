@@ -542,44 +542,44 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
             </h3>
 
             <p class="muted">
-                Live distribution from API event timestamps
+                Daily event totals · rolling last 7 days (API data)
             </p>
 
             <div class="chart">
 
                 <div class="bar-group">
                     <div class="bar" style="height:35%"></div>
-                    <small>Mon</small>
+                    <small>Day 1</small>
                 </div>
 
                 <div class="bar-group">
                     <div class="bar" style="height:65%"></div>
-                    <small>Tue</small>
+                    <small>Day 2</small>
                 </div>
 
                 <div class="bar-group">
                     <div class="bar" style="height:48%"></div>
-                    <small>Wed</small>
+                    <small>Day 3</small>
                 </div>
 
                 <div class="bar-group">
                     <div class="bar" style="height:85%"></div>
-                    <small>Thu</small>
+                    <small>Day 4</small>
                 </div>
 
                 <div class="bar-group">
                     <div class="bar" style="height:55%"></div>
-                    <small>Fri</small>
+                    <small>Day 5</small>
                 </div>
 
                 <div class="bar-group">
                     <div class="bar" style="height:72%"></div>
-                    <small>Sat</small>
+                    <small>Day 6</small>
                 </div>
 
                 <div class="bar-group">
                     <div class="bar" style="height:42%"></div>
-                    <small>Sun</small>
+                    <small>Today</small>
                 </div>
 
             </div>
@@ -632,7 +632,7 @@ button:hover,button.selected{background:#168bd0;color:#fff;border-color:#168bd0}
         <div class="activity">
             <span>Threat Detection</span>
             <span class="severity medium">
-              DATASET-BASED DEMO
+              EXPERIMENTAL ML
             </span>
         </div>
 
@@ -1016,16 +1016,29 @@ async function loadAlerts() {
 
 function renderChart(events) {
     if (!chartBars.length) return;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const start = new Date(today);
+    start.setDate(today.getDate() - 6);
     const counts = Array(7).fill(0);
     events.forEach(event => {
         const date = new Date(event.timestamp);
-        if (!Number.isNaN(date.getTime())) counts[(date.getDay() + 6) % 7]++;
+        if (Number.isNaN(date.getTime())) return;
+        date.setHours(0, 0, 0, 0);
+        const index = Math.round((date - start) / 86400000);
+        if (index >= 0 && index < 7) counts[index]++;
     });
     const max = Math.max(...counts, 1);
     chartBars.forEach((bar, index) => {
-        bar.style.height = Math.max(counts[index] / max * 100, counts[index] ? 8 : 0) + "%";
+        bar.style.height = (counts[index] ? Math.max(counts[index] / max * 100, 8) : 0) + "%";
         const label = bar.parentElement.querySelector("small");
-        if (label) label.title = counts[index] + " events";
+        const day = new Date(start);
+        day.setDate(start.getDate() + index);
+        if (label) {
+            label.textContent = day.toLocaleDateString(undefined, {weekday:"short"});
+            label.title = day.toLocaleDateString() + ": " + counts[index] + " events";
+        }
+        bar.setAttribute("aria-label", day.toLocaleDateString() + ": " + counts[index] + " events");
     });
 }
 
