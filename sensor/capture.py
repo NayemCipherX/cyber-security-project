@@ -32,7 +32,7 @@ FEATURES = [
     "psh_flag_number", "ack_flag_number", "ece_flag_number",
     "cwr_flag_number", "ack_count", "syn_count", "fin_count",
     "rst_count", "HTTP", "HTTPS", "DNS", "Telnet", "SMTP",
-    "SSH", "IRC", "TCP", "UDP", "DHCP", "ARP", "ICMP", "IPv",
+    "SSH", "IRC", "TCP", "UDP", "DHCP", "ARP", "ICMP", "IGMP", "IPv",
     "LLC", "Tot sum", "Min", "Max", "AVG", "Std", "Tot size",
     "IAT", "Number", "Variance",
 ]
@@ -48,13 +48,13 @@ def packet_metadata(pkt):
         "hdr_len": 0, "l4": "OTHER", "src": None, "dst": None,
         "sport": -1, "dport": -1,
         "flags": {k: 0 for k in ("fin", "syn", "rst", "psh", "ack", "ece", "cwr", "urg")},
-        "arp": False, "icmp": False, "ip": False, "llc": False,
+        "arp": False, "icmp": False, "igmp": False, "ip": False, "llc": False,
     }
 
     if IP in pkt:
         layer = pkt[IP]
         info.update(src=layer.src, dst=layer.dst, ttl=float(layer.ttl),
-                    proto=int(layer.proto), hdr_len=int(layer.ihl or 5) * 4, ip=True)
+                    proto=int(layer.proto), hdr_len=int(layer.ihl or 5) * 4, ip=True,\n                    igmp=(int(layer.proto) == 2))
     elif IPv6 in pkt:
         layer = pkt[IPv6]
         info.update(src=layer.src, dst=layer.dst, ttl=float(layer.hlim),
@@ -129,7 +129,7 @@ def make_features(window):
         "UDP": int(any(p["l4"] == "UDP" for p in window)),
         "DHCP": int(bool(ports & APP_PORTS["DHCP"])),
         "ARP": int(any(p["arp"] for p in window)),
-        "ICMP": int(any(p["icmp"] for p in window)),
+        "ICMP": int(any(p["icmp"] for p in window)),\n        "IGMP": int(any(p["igmp"] for p in window)),
         "IPv": int(any(p["ip"] for p in window)),
         "LLC": int(any(p["llc"] for p in window)),
         "Tot sum": float(sum(sizes)),
