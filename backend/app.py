@@ -7,7 +7,7 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from huggingface_hub import hf_hub_download
 
-from database import init_db, save_event, get_events, get_statistics
+from database import (init_db, save_event, get_events, get_statistics,\n                      create_prevention_action, update_prevention_action,\n                      get_prevention_actions)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
@@ -152,6 +152,67 @@ def simulate():
         "model_used": False,
         "timestamp": datetime.now().isoformat()
     })
+
+
+
+@app.route("/prevention/actions", methods=["GET"])
+def prevention_actions():
+    return jsonify({"success": True, "actions": get_prevention_actions()})
+
+
+@app.route("/prevention/request", methods=["POST"])
+def request_prevention():
+    """Create an approval request for a simulated block; no real traffic is blocked."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "JSON object required"}), 400
+    try:
+        event_id = int(data.get("event_id"))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"success": False, "error": "A valid event_id is required"}), 400
+    reason = data.get("reason", "Manual review requested")
+    if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 240:
+        return jsonify({"success": False, "error": "Reason must be 1–240 characters"}), 400
+    action, error = create_prevention_action(event_id, reason.strip())
+    if error == "event_not_found":
+        return jsonify({"success": False, "error": "Security event not found"}), 404
+    if error == "event_not_attack":
+        return jsonify({"success": False, "error": "Only attack events can enter this workflow"}), 409
+    return jsonify({"success": True, "message": "Simulated prevention request created; no real traffic was blocked.", "action": action, "simulation_only": True}), 201
+
+
+@app.route("/prevention/approve", methods=["POST"])
+def approve_prevention():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "JSON object required"}), 400
+    try:
+        action_id = int(data.get("action_id"))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"success": False, "error": "A valid action_id is required"}), 400
+    action, error = update_prevention_action(action_id, "PENDING", "SIMULATED_BLOCKED")
+    if error == "action_not_found":
+        return jsonify({"success": False, "error": "Prevention request not found"}), 404
+    if error:
+        return jsonify({"success": False, "error": "Only pending requests can be approved", "action": action}), 409
+    return jsonify({"success": True, "message": "Simulated block approved; no firewall or network control was changed.", "action": action, "simulation_only": True})
+
+
+@app.route("/prevention/rollback", methods=["POST"])
+def rollback_prevention():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "JSON object required"}), 400
+    try:
+        action_id = int(data.get("action_id"))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"success": False, "error": "A valid action_id is required"}), 400
+    action, error = update_prevention_action(action_id, "SIMULATED_BLOCKED", "ROLLED_BACK")
+    if error == "action_not_found":
+        return jsonify({"success": False, "error": "Prevention action not found"}), 404
+    if error:
+        return jsonify({"success": False, "error": "Only simulated blocks can be rolled back", "action": action}), 409
+    return jsonify({"success": True, "message": "Simulation rolled back; no real network control was changed.", "action": action, "simulation_only": True})
 
 
 @app.route("/events", methods=["GET"])
