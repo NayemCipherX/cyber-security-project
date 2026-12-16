@@ -68,10 +68,12 @@ def predict():
     try:
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
+            app.logger.warning("Rejected /predict request: JSON object required")
             return jsonify({"error": "JSON object required"}), 400
         features = list(model.feature_names_in_)
         missing = [name for name in features if name not in data]
         if missing:
+            app.logger.warning("Rejected /predict request: missing features %s", missing)
             return jsonify({
                 "error": "Missing required features",
                 "missing_features": missing
@@ -80,9 +82,11 @@ def predict():
         try:
             values = [float(data[name]) for name in features]
             if not all(np.isfinite(value) for value in values):
+                app.logger.warning("Rejected /predict request: non-finite feature value")
                 return jsonify({"error": "Feature values must be finite numbers"}), 400
             row = np.asarray([values], dtype=np.float64)
         except (TypeError, ValueError, OverflowError):
+            app.logger.warning("Rejected /predict request: non-numeric feature value")
             return jsonify({"error": "All model features must be numeric"}), 400
 
         prediction = str(model.predict(row)[0])
