@@ -44,7 +44,9 @@ The feature extractor is approximate and not guaranteed to reproduce the origina
 | GET | `/events` | Latest recorded events |
 | GET | `/stats` | Event totals, attacks, and benign count |
 
-The public API does not expose a remote event-delete endpoint. The dashboard's **Clear Current View** hides already-seen event IDs in that browser; it does not erase server audit records.
+The public API does not expose a remote event-delete endpoint. The dashboard's **Clear Current View** hides already-seen event IDs in that browser; it does not erase server records.
+
+**Public demo security note:** The API currently has no user authentication, role-based authorization, or production rate-limiting layer. Do not submit personal, confidential, or sensitive network data. The service is intended for an academic demonstration, not as a trusted multi-user security monitoring platform.
 
 ## Run the sensor (WSL / Linux)
 From the project root:
