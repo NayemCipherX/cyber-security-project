@@ -139,11 +139,7 @@
         <div>
             <h2>Security Event Generation</h2>
             <p>
-                The process begins when security-related
-                activity occurs in a monitored environment.
-                Events may include unusual login attempts,
-                unexpected network requests or suspicious
-                activity from a test dataset.
+                The process begins when traffic is visible on a network interface that the operator owns or is authorized to monitor. The passive sensor groups packet metadata into flow windows; it does not capture or upload packet payloads or IP addresses.
             </p>
         </div>
     </div>
@@ -153,10 +149,7 @@
         <div>
             <h2>Event Collection</h2>
             <p>
-                Relevant event information is collected
-                from configured sources. Each record may
-                contain timestamps, source information,
-                event types and other useful attributes.
+                The sensor derives the model's 39 numeric input features and sends them over HTTPS to the public Flask API. The dashboard itself does not capture visitors' traffic; a running sensor is required.
             </p>
         </div>
     </div>
@@ -194,11 +187,7 @@
         <div>
             <h2>AI-Based Threat Classification</h2>
             <p>
-                The trained model analyzes the selected
-                features and produces a classification
-                result. Depending on the model and dataset,
-                an event may be classified as normal or
-                potentially malicious.
+                The deployed 34-class Random Forest model classifies the 39-feature record. The API stores the prediction and attack flag, and the public dashboard polls the API to display sensor events, statistics and alerts. Predictions are experimental and can be false positives or false negatives.
             </p>
         </div>
     </div>
@@ -261,7 +250,7 @@
     </div>
 
     <p class="note">
-        Implementation status: The passive metadata sensor, 39-feature Flask prediction API, Random Forest inference and live dashboard synchronization are implemented as an academic prototype. AWS SNS notifications and automated prevention are not implemented. The model and live feature extractor remain experimental.
+        Implementation status: The public website, dashboard, passive network sensor, 39-feature prediction API, 34-class Random Forest inference, event logging, alert status workflow and simulated prevention workflow are implemented and have been exercised in controlled traffic tests. The model and sensor feature mapping remain experimental. AWS SNS and real network blocking are not implemented.
     </p>
 
 </div>
