@@ -16,33 +16,35 @@ This is an academic research prototype. It must not be described as production-g
 - [x] Model prediction uses the model's named 39-feature DataFrame.
 - [x] SQLite `security_events` table and event/statistics queries.
 - [x] Passive Scapy sensor sends flow-window metadata to the prediction API; packet payloads and IP addresses are not uploaded.
-- [x] Dashboard fetches live events, stats, and health; includes demo simulation, synthetic AI test, search/filter, CSV export, local hide/clear view, charts and alert display.
+- [x] Dashboard fetches live events, stats, and health; includes clearly labelled demo simulation, synthetic AI test, search/filter, CSV export, local hide/clear view, rolling seven-day chart, alert acknowledgement/resolution/reopen and prevention simulation controls.
 - [x] GitHub Pages website, project information pages, methodology, architecture, workflow, documentation and README.
 - [x] Website/dashboard dark-blue visual identity and responsive styling work has been added.
 - [x] AWS-free local/public demo path exists.
 
 ## Remaining work — execute in this order
 
-### Phase 1 — Controlled prevention workflow (next task)
+### Phase 1 — Controlled prevention workflow
 - [x] Add a database table for prevention actions/audit history.
 - [x] Add request, approve, and rollback endpoints for a **simulated block action only**.
 - [x] Require explicit approval before marking a target as blocked.
 - [ ] Do not change the host firewall, router, cloud security groups, or any real network control.
 - [x] Add request validation, status transitions, timestamps, reason fields and action history. (Actor authentication remains pending.)
 - [x] Add dashboard controls and an action history panel.
+- [x] Mark dashboard demo tools explicitly as synthetic/sample-only and distinguish their event source.
 - [ ] Test invalid input, duplicate transitions, approve, rollback and failure paths. Authentication/unauthorized tests are pending because authentication is not implemented.
 
 ### Phase 2 — Alert acknowledgement
-- [ ] Add an alert acknowledgement table and API.
-- [ ] Allow dashboard users to acknowledge/unacknowledge or resolve an alert with a recorded timestamp and note.
-- [ ] Preserve original security event records; acknowledgement must not delete events.
-- [ ] Test refresh and persistence behavior.
+- [x] Add an alert status table and API for OPEN, ACKNOWLEDGED and RESOLVED states.
+- [x] Allow dashboard users to acknowledge, resolve and reopen alerts with a timestamp and optional note.
+- [x] Preserve original security event records; acknowledgement does not delete events.
+- [ ] Test refresh and persistence behavior on the deployed service. Authentication is not implemented.
 
 ### Phase 3 — Analytics
-- [ ] Replace misleading weekly chart logic with date-bucketed event counts and clearly labelled ranges.
+- [x] Replace weekday aggregation with a rolling seven-day event chart based on event timestamps.
+- [x] Chart values are sourced from API events and show zero for days without events.
 - [ ] Add attack-vs-benign trends, class distribution, severity/source breakdown and recent activity.
-- [ ] Make analytics reflect API data and handle empty/offline states.
-- [ ] Clearly distinguish AI predictions, sensor observations and demo simulations.
+- [x] Clearly label synthetic tests and demo simulations separately from real sensor predictions.
+- [ ] Verify empty/offline states in a live browser test.
 
 ### Phase 4 — Model evaluation and data quality
 - [ ] Build a reproducible evaluation report using a group-by-file/capture split where possible to reduce leakage.
@@ -65,7 +67,7 @@ This is an academic research prototype. It must not be described as production-g
 - [ ] Review secrets, logs, error responses and deployment configuration.
 
 ### Phase 7 — Documentation and academic package
-- [ ] Update README, architecture, workflow, methodology, features and system documentation to match the final implementation.
+- [ ] Update README, architecture, workflow, methodology, features and system documentation to match the final implementation. (System documentation updated for alert and prevention routes.)
 - [ ] Document API routes, database schema, sensor setup, model evaluation and limitations.
 - [ ] Prepare setup guide, test cases/results, screenshots, final report and presentation/demo script.
 - [ ] Mark AWS components accurately as planned until actually configured.
