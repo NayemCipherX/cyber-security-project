@@ -3,6 +3,8 @@ from datetime import datetime
 
 import joblib
 import pandas as pd
+from collections import defaultdict, deque
+from threading import Lock
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from huggingface_hub import hf_hub_download
@@ -15,6 +17,33 @@ from database import (
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
+
+# Lightweight in-process abuse guard for this single-instance academic prototype.
+# For production/multi-instance deployment use a shared Redis-backed limiter.
+RATE_LIMITS = {
+    "/predict": (120, 60), "/test-predict": (20, 60), "/simulate": (20, 60),
+    "/alerts/acknowledge": (30, 60), "/alerts/resolve": (30, 60), "/alerts/reopen": (30, 60),
+    "/prevention/request": (20, 60), "/prevention/approve": (20, 60), "/prevention/rollback": (20, 60)
+}
+_rate_hits = defaultdict(deque)
+_rate_lock = Lock()
+
+@app.before_request
+def apply_rate_limit():
+    rule = RATE_LIMITS.get(request.path)
+    if not rule or request.method != "POST":
+        return None
+    limit, window = rule
+    now = datetime.utcnow().timestamp()
+    key = (request.remote_addr or "unknown", request.path)
+    with _rate_lock:
+        hits = _rate_hits[key]
+        while hits and now - hits[0] >= window:
+            hits.popleft()
+        if len(hits) >= limit:
+            return jsonify({"success": False, "error": "Rate limit exceeded; retry shortly."}), 429
+        hits.append(now)
+    return None
 CORS(app, resources={r"/*": {"origins": [
     "https://nayemcipherx.github.io",
     "http://127.0.0.1:5500",
