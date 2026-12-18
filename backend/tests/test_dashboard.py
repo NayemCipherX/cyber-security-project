@@ -71,3 +71,10 @@ def test_dashboard_core_controls_exist():
         "preventionActions"
     }
     assert required.issubset(ids), f"Missing dashboard controls: {sorted(required - ids)}"
+
+def test_dashboard_refresh_uses_live_health_model_state():
+    source = DASHBOARD.read_text(encoding="utf-8")
+    assert 'fetch(API_BASE_URL + "/health"' in source
+    assert "healthData.api_online !== true" in source
+    assert "typeof healthData.model_loaded !== \"boolean\"" in source
+    assert "modelLoaded = healthData.model_loaded;" in source
