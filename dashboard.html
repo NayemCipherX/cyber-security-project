@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Security Dashboard | CyberShield AI</title>
+<!-- Dashboard health-state synchronization update: 2026-12-18 -->
 
 <style>
 * {
@@ -1145,16 +1146,26 @@ async function loadAdvancedAnalytics() {
 
 async function refreshDashboard() {
     try {
-        const [eventsResponse, statsResponse] = await Promise.all([
+        // Read health in the same refresh cycle as events and stats. This keeps
+        // the visible AI status synchronized and avoids a startup race where
+        // the dashboard briefly labels a loaded model as DEMO MODE.
+        const [eventsResponse, statsResponse, healthResponse] = await Promise.all([
             fetch(API_BASE_URL + "/events", { headers: { Accept: "application/json" }, cache: "no-store" }),
-            fetch(API_BASE_URL + "/stats", { headers: { Accept: "application/json" }, cache: "no-store" })
+            fetch(API_BASE_URL + "/stats", { headers: { Accept: "application/json" }, cache: "no-store" }),
+            fetch(API_BASE_URL + "/health", { headers: { Accept: "application/json" }, cache: "no-store" })
         ]);
-        if (!eventsResponse.ok || !statsResponse.ok) throw new Error("API returned an error");
+        if (!eventsResponse.ok || !statsResponse.ok || !healthResponse.ok) {
+            throw new Error("API returned an error");
+        }
         const eventsData = await eventsResponse.json();
         const statsData = await statsResponse.json();
-        if (!eventsData.success || !Array.isArray(eventsData.events) || !statsData.success) {
+        const healthData = await healthResponse.json();
+        if (!eventsData.success || !Array.isArray(eventsData.events) || !statsData.success ||
+            healthData.api_online !== true || typeof healthData.model_loaded !== "boolean") {
             throw new Error("Unexpected API response");
         }
+        apiOnline = true;
+        modelLoaded = healthData.model_loaded;
         apiEvents = eventsData.events;
         renderPreventionEventOptions();
         renderDashboard(statsData.statistics || {});
@@ -1166,6 +1177,7 @@ async function refreshDashboard() {
         elements.aiMessage.style.borderLeftColor = "#22c55e";
     } catch (error) {
         apiOnline = false;
+        modelLoaded = false;
         updateModeBadge();
         elements.eventMessage.textContent = "Could not sync live events: " + error.message;
         console.warn("CyberShield live event sync failed:", error);
