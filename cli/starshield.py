@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import subprocess
+from pathlib import Path
 import urllib.error
 import urllib.request
 
@@ -89,6 +91,16 @@ def command_stats(args):
     return 0
 
 
+def command_offline_predict(args):
+    script = Path(__file__).with_name("offline_predict.py")
+    command = [
+        sys.executable, str(script),
+        "--features", str(args.features),
+        "--model", str(args.model),
+    ]
+    return subprocess.run(command, check=False).returncode
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="starshield",
@@ -110,6 +122,17 @@ def build_parser():
 
     stats = sub.add_parser("stats", help="Show detection statistics")
     stats.set_defaults(func=command_stats)
+
+    offline = sub.add_parser(
+        "offline-predict", help="Run prediction using the local AI model"
+    )
+    offline.add_argument("--features", type=Path, required=True,
+                         help="JSON file containing all 39 numeric features")
+    offline.add_argument(
+        "--model", type=Path,
+        default=Path("backend/models/cybershield_rf_public.joblib"),
+    )
+    offline.set_defaults(func=command_offline_predict)
     return parser
 
 
