@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """STAR SHIELD AI command-line client.
 
-This first CLI release talks to the existing STAR SHIELD/CyberShield API.
-It does not claim offline inference; local model support will be added in
-a later release after the model-loading path is unified.
+This release uses the existing remote API. Offline inference is not yet
+implemented, so API failures are reported rather than silently treated as
+successful local detection.
 """
 from __future__ import annotations
 
@@ -14,11 +14,12 @@ import urllib.error
 import urllib.request
 
 DEFAULT_API = "https://cybershield-ai-api-dzrt.onrender.com"
+DEFAULT_TIMEOUT = 60
 
 
-def request_json(url: str, timeout: int = 20):
+def request_json(url: str, timeout: int = DEFAULT_TIMEOUT):
     req = urllib.request.Request(
-        url, headers={"Accept": "application/json", "User-Agent": "star-shield-cli/0.1"}
+        url, headers={"Accept": "application/json", "User-Agent": "star-shield-cli/0.2"}
     )
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
@@ -32,10 +33,10 @@ def command_doctor(args):
     base = args.api_url.rstrip("/")
     print("STAR SHIELD AI — System Doctor")
     print("API:", base)
+    print(f"Timeout: {args.timeout}s")
     try:
-        health = request_json(base + "/health", timeout=15)
+        health = request_json(base + "/health", timeout=args.timeout)
         print("[OK] API is reachable")
-        print("[INFO] Health response:")
         show_json(health)
         if health.get("model_loaded") is False:
             print("[WARN] API is online but its AI model is not loaded.")
@@ -44,21 +45,21 @@ def command_doctor(args):
     except urllib.error.HTTPError as exc:
         print(f"[ERROR] API returned HTTP {exc.code}")
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        print(f"[ERROR] Cannot reach or read API: {exc}")
+        print(f"[ERROR] API request failed: {exc}")
     return 1
 
 
 def command_incidents(args):
-    url = args.api_url.rstrip("/") + "/events"
     try:
-        payload = request_json(url)
-    except Exception as exc:
+        payload = request_json(args.api_url.rstrip("/") + "/events", args.timeout)
+    except (urllib.error.URLError, TimeoutError, urllib.error.HTTPError,
+            json.JSONDecodeError) as exc:
         print(f"[ERROR] Could not retrieve incidents: {exc}", file=sys.stderr)
         return 1
 
     events = payload.get("events", []) if isinstance(payload, dict) else []
     if not events:
-        print("No incidents found.")
+        print("No incidents found in the API database.")
         return 0
 
     print(f"STAR SHIELD AI — Latest {min(len(events), args.limit)} events")
@@ -79,8 +80,9 @@ def command_incidents(args):
 
 def command_stats(args):
     try:
-        payload = request_json(args.api_url.rstrip("/") + "/stats")
-    except Exception as exc:
+        payload = request_json(args.api_url.rstrip("/") + "/stats", args.timeout)
+    except (urllib.error.URLError, TimeoutError, urllib.error.HTTPError,
+            json.JSONDecodeError) as exc:
         print(f"[ERROR] Could not retrieve statistics: {exc}", file=sys.stderr)
         return 1
     show_json(payload.get("statistics", payload))
@@ -92,10 +94,10 @@ def build_parser():
         prog="starshield",
         description="STAR SHIELD AI cybersecurity command-line client",
     )
-    parser.add_argument(
-        "--api-url", default=DEFAULT_API,
-        help=f"API base URL (default: {DEFAULT_API})",
-    )
+    parser.add_argument("--api-url", default=DEFAULT_API,
+                        help=f"API base URL (default: {DEFAULT_API})")
+    parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT,
+                        help=f"HTTP timeout in seconds (default: {DEFAULT_TIMEOUT})")
     sub = parser.add_subparsers(dest="command", required=True)
 
     doctor = sub.add_parser("doctor", help="Check API and model health")
@@ -114,6 +116,8 @@ def build_parser():
 def main():
     parser = build_parser()
     args = parser.parse_args()
+    if args.timeout < 1:
+        parser.error("--timeout must be at least 1")
     if getattr(args, "limit", 1) < 1:
         parser.error("--limit must be at least 1")
     return args.func(args)
