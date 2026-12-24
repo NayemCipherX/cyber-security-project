@@ -7,6 +7,9 @@ the configured CyberShield API. Payload bytes and IP addresses are never sent.
 """
 import argparse
 import json
+import sqlite3
+from datetime import datetime
+from pathlib import Path
 import statistics
 import time
 import urllib.error
@@ -169,6 +172,29 @@ def post_prediction(api_url, features):
         print("[API ERROR]", str(exc), flush=True)
 
 
+def save_local_event(prediction, is_attack, confidence):
+    """Persist a privacy-preserving local event; no packet/IP data is stored."""
+    db_path = Path(__file__).resolve().parents[1] / "data" / "starshield_local.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(db_path, timeout=10) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS local_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                prediction TEXT NOT NULL,
+                is_attack INTEGER NOT NULL,
+                confidence REAL,
+                source TEXT NOT NULL DEFAULT 'Local Offline Sensor',
+                timestamp TEXT NOT NULL
+            )
+        """)
+        conn.execute(
+            "INSERT INTO local_events (prediction, is_attack, confidence, source, timestamp) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (prediction, int(is_attack), confidence, "Local Offline Sensor",
+             datetime.now().astimezone().isoformat())
+        )
+
+
 def predict_local(features, model):
     """Run inference locally; no packet data leaves this machine."""
     expected = list(getattr(model, "feature_names_in_", []))
@@ -180,8 +206,12 @@ def predict_local(features, model):
     confidence = None
     if hasattr(model, "predict_proba"):
         confidence = float(max(model.predict_proba(frame)[0]))
+    try:
+        save_local_event(prediction, is_attack, confidence)
+    except Exception as exc:
+        print("[LOCAL STORE ERROR]", str(exc), flush=True)
     suffix = f" | confidence: {confidence:.1%}" if confidence is not None else ""
-    print(f"[LOCAL AI] {prediction} | attack: {is_attack}{suffix}", flush=True)
+    print(f"[LOCAL AI] {prediction} | attack: {is_attack}{suffix} | saved locally", flush=True)
 
 
 def handle_packet(pkt, args):
