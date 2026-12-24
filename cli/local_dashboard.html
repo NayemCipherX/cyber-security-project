@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b16">
+<title>STAR SHIELD AI | Local Dashboard</title>
+<style>
+:root{color-scheme:dark;--bg:#070b16;--panel:#0c1526;--line:#1b304d;--text:#e8efff;--muted:#91a4c1;--blue:#42caff;--green:#4bd9a1;--red:#ff7888}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0,#102846 0,transparent 42%),var(--bg);color:var(--text);font:15px Arial,sans-serif}
+main{width:min(1120px,92%);margin:38px auto}.eyebrow{color:var(--blue);font-size:12px;letter-spacing:.16em;font-weight:bold}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:26px}h1{margin:8px 0;font-size:clamp(25px,4vw,36px)}p{color:var(--muted);line-height:1.5}.pill{border:1px solid #246b57;color:var(--green);border-radius:30px;padding:8px 13px;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.card{background:rgba(12,21,38,.94);border:1px solid var(--line);border-radius:12px;padding:19px}.card small{color:var(--muted)}.value{font-size:30px;color:var(--blue);font-weight:bold;margin-top:10px}.value.red{color:var(--red)}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:28px 0 12px}
+button{border:1px solid #294767;background:#10213a;color:var(--text);padding:9px 14px;border-radius:7px;cursor:pointer}button:hover{background:#168bd0}
+.table-wrap{overflow:auto}.table-card{padding:0;overflow:hidden}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:14px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:normal;background:#0a1322}td{color:#d7e4f6}.status{font-size:11px;font-weight:bold;border-radius:5px;padding:5px 8px;background:#48232c;color:#ff9aa7}.status.benign{background:#163b35;color:#72dfb6}.confidence{font-variant-numeric:tabular-nums}.empty{text-align:center;padding:35px;color:var(--muted)}footer{margin:22px 0;color:#7185a1;font-size:12px}.notice{border-left:3px solid var(--blue);padding:10px 13px;background:#0c1b2d;border-radius:5px;color:#b9d9f6;font-size:13px;margin-top:20px}
+@media(max-width:600px){main{margin:24px auto}.stats{grid-template-columns:1fr}.card{padding:15px}}
+</style>
+</head>
+<body><main>
+<header><div><div class="eyebrow">PRIVACY-FIRST · OFFLINE MODE</div><h1>STAR SHIELD AI</h1><p>Local Network Detection Dashboard</p></div><span class="pill" id="connection">● CONNECTING</span></header>
+<section class="stats" aria-label="Local event statistics">
+<div class="card"><small>Recorded Events</small><div class="value" id="total">0</div></div>
+<div class="card"><small>Predicted Threats</small><div class="value red" id="threats">0</div></div>
+<div class="card"><small>Predicted Benign</small><div class="value" id="benign">0</div></div>
+</section>
+<div class="toolbar"><div><strong>Local Detection History</strong><p id="updated">Waiting for local database…</p></div><button id="refresh" type="button">Refresh now</button></div>
+<div class="card table-card table-wrap"><table><thead><tr><th>ID</th><th>Prediction</th><th>Result</th><th>Confidence</th><th>Source</th><th>Timestamp</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Loading local events…</td></tr></tbody></table></div>
+<div class="notice">All records shown here are read from this computer's local SQLite database. Model predictions are experimental; verify alerts before taking action. This dashboard does not change firewall rules or block traffic.</div>
+<footer>STAR SHIELD AI · Localhost-only dashboard · Auto-refresh every 5 seconds</footer>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+function safe(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+async function refresh(){
+  try{
+    const response=await fetch("/api/events",{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok||!data.success)throw new Error(data.error||"Local database unavailable");
+    el("connection").textContent="● LOCAL DATABASE CONNECTED";
+    el("total").textContent=data.total;
+    el("threats").textContent=data.threats;
+    el("benign").textContent=data.benign;
+    const rows=el("rows"); rows.replaceChildren();
+    if(!data.events.length){
+      const tr=document.createElement("tr"),td=document.createElement("td");
+      td.colSpan=6;td.className="empty";td.textContent="No local events yet. Start the sensor in local mode and generate authorized test traffic.";
+      tr.appendChild(td);rows.appendChild(tr);
+    }else{
+      data.events.forEach(event=>{
+        const tr=document.createElement("tr");
+        const confidence=event.confidence===null?"N/A":(Number(event.confidence)*100).toFixed(1)+"%";
+        const isAttack=Boolean(event.is_attack);
+        tr.innerHTML="<td>#"+safe(event.id)+"</td><td>"+safe(event.prediction)+"</td><td><span class='status "+(isAttack?"":"benign")+"'>"+(isAttack?"PREDICTED THREAT":"BENIGN")+"</span></td><td class='confidence'>"+safe(confidence)+"</td><td>"+safe(event.source)+"</td><td>"+safe(event.timestamp)+"</td>";
+        rows.appendChild(tr);
+      });
+    }
+    el("updated").textContent="Last refreshed: "+new Date().toLocaleTimeString();
+  }catch(error){
+    el("connection").textContent="● DATABASE UNAVAILABLE";
+    el("updated").textContent=error.message;
+  }
+}
+el("refresh").addEventListener("click",refresh);
+refresh();setInterval(refresh,5000);
+</script></body></html>
