@@ -13,6 +13,9 @@ import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 
+import joblib
+import pandas as pd
+
 from scapy.all import sniff, IP, IPv6, TCP, UDP, ICMP, ARP
 
 API_DEFAULT = "https://cybershield-ai-api-dzrt.onrender.com"
@@ -166,6 +169,21 @@ def post_prediction(api_url, features):
         print("[API ERROR]", str(exc), flush=True)
 
 
+def predict_local(features, model):
+    """Run inference locally; no packet data leaves this machine."""
+    expected = list(getattr(model, "feature_names_in_", []))
+    if not expected or set(expected) != set(FEATURES):
+        raise ValueError("Local model feature schema does not match the sensor's 39 features.")
+    frame = pd.DataFrame([[features[name] for name in expected]], columns=expected)
+    prediction = str(model.predict(frame)[0])
+    is_attack = prediction.upper() != "BENIGN"
+    confidence = None
+    if hasattr(model, "predict_proba"):
+        confidence = float(max(model.predict_proba(frame)[0]))
+    suffix = f" | confidence: {confidence:.1%}" if confidence is not None else ""
+    print(f"[LOCAL AI] {prediction} | attack: {is_attack}{suffix}", flush=True)
+
+
 def handle_packet(pkt, args):
     global sent_windows
     p = packet_metadata(pkt)
@@ -182,26 +200,52 @@ def handle_packet(pkt, args):
         window = buf[:args.window]
         del buf[:args.window]
         features = make_features(window)
-        post_prediction(args.api_url, features)
+        if args.mode == "local":
+            try:
+                predict_local(features, args.model_object)
+            except Exception as exc:
+                print("[LOCAL AI ERROR]", str(exc), flush=True)
+        else:
+            post_prediction(args.api_url, features)
         sent_windows += 1
         if sent_windows % 10 == 0:
             print(f"[SENSOR] {sent_windows} traffic windows sent", flush=True)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="CyberShield passive network traffic sensor")
+    parser = argparse.ArgumentParser(description="STAR SHIELD AI passive network traffic sensor")
     parser.add_argument("--interface", required=True, help="Interface shown by: ip -br link")
     parser.add_argument("--api-url", default=API_DEFAULT)
+    parser.add_argument("--mode", choices=("api", "local"), default="api",
+                        help="api sends metadata features to the remote API; local keeps inference on this machine")
+    parser.add_argument("--model", default="backend/models/cybershield_rf_public.joblib",
+                        help="Trusted local model path (used with --mode local)")
     parser.add_argument("--window", type=int, default=10, help="Packets per flow window (default: 10)")
     args = parser.parse_args()
     if args.window < 2:
         parser.error("--window must be at least 2")
 
-    print("CyberShield passive sensor starting")
+    args.model_object = None
+    if args.mode == "local":
+        try:
+            args.model_object = joblib.load(args.model)
+        except Exception as exc:
+            parser.error(f"Could not load trusted local model {args.model!r}: {exc}")
+        expected = list(getattr(args.model_object, "feature_names_in_", []))
+        if not expected or set(expected) != set(FEATURES):
+            parser.error("Local model feature schema does not match the sensor's 39 features.")
+
+    print("STAR SHIELD AI passive sensor starting")
     print("Interface:", args.interface)
-    print("API:", args.api_url)
+    print("Mode:", args.mode)
+    if args.mode == "api":
+        print("API:", args.api_url)
+    else:
+        print("Local model:", args.model)
     print("Window:", args.window, "packets per bidirectional flow")
-    print("Metadata only; packet payloads and IP addresses are not uploaded.")
+    print("Metadata only; packet payloads are never inspected or uploaded.")
+    if args.mode == "local":
+        print("Offline mode: inference runs locally; no network features are sent to an API.")
     print("Press Ctrl+C to stop. Only monitor networks you own or are authorized to test.")
     try:
         sniff(iface=args.interface, prn=lambda pkt: handle_packet(pkt, args), store=False)
