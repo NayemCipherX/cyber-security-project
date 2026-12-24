@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""STAR SHIELD AI command-line client.
-
-This release uses the existing remote API. Offline inference is not yet
-implemented, so API failures are reported rather than silently treated as
-successful local detection.
-"""
+"""STAR SHIELD AI command-line client with remote and local workflows."""
 from __future__ import annotations
 
 import argparse
@@ -120,6 +115,17 @@ def command_local_events(args):
     return 0
 
 
+def command_local_dashboard(args):
+    script = Path(__file__).with_name("local_dashboard.py")
+    command = [
+        sys.executable, str(script),
+        "--host", args.host,
+        "--port", str(args.port),
+        "--database", str(args.database),
+    ]
+    return subprocess.run(command, check=False).returncode
+
+
 def command_offline_predict(args):
     script = Path(__file__).with_name("offline_predict.py")
     command = [
@@ -171,6 +177,17 @@ def build_parser():
         "--database", type=Path, default=Path("data/starshield_local.db")
     )
     local_events.set_defaults(func=command_local_events)
+
+    local_dashboard = sub.add_parser(
+        "local-dashboard", help="Open the local offline detection dashboard"
+    )
+    local_dashboard.add_argument("--host", default="127.0.0.1",
+                                 help="Bind address (default: localhost only)")
+    local_dashboard.add_argument("--port", type=int, default=8765)
+    local_dashboard.add_argument(
+        "--database", type=Path, default=Path("data/starshield_local.db")
+    )
+    local_dashboard.set_defaults(func=command_local_dashboard)
     return parser
 
 
