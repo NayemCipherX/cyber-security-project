@@ -91,6 +91,35 @@ def command_stats(args):
     return 0
 
 
+def command_local_events(args):
+    db_path = Path(args.database)
+    if not db_path.is_file():
+        print(f"No local event database found at {db_path}")
+        return 0
+    import sqlite3
+    try:
+        with sqlite3.connect(f"file:{db_path.resolve()}?mode=ro", uri=True) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT id, prediction, is_attack, confidence, source, timestamp "
+                "FROM local_events ORDER BY id DESC LIMIT ?", (args.limit,)
+            ).fetchall()
+    except sqlite3.Error as exc:
+        print(f"[ERROR] Could not read local events: {exc}", file=sys.stderr)
+        return 1
+    if not rows:
+        print("No local offline sensor events recorded yet.")
+        return 0
+    print(f"STAR SHIELD AI — Latest {len(rows)} local events")
+    print("-" * 92)
+    for row in rows:
+        status = "ATTACK" if row["is_attack"] else "BENIGN"
+        confidence = f"{row['confidence']:.1%}" if row["confidence"] is not None else "N/A"
+        print(f"#{row['id']} | {status:<6} | {row['prediction']} | {confidence} | {row['timestamp']}")
+    print("\nLocal-only records. Model predictions are experimental and require analyst verification.")
+    return 0
+
+
 def command_offline_predict(args):
     script = Path(__file__).with_name("offline_predict.py")
     command = [
@@ -133,6 +162,15 @@ def build_parser():
         default=Path("backend/models/cybershield_rf_public.joblib"),
     )
     offline.set_defaults(func=command_offline_predict)
+
+    local_events = sub.add_parser(
+        "local-events", help="Show locally stored offline sensor predictions"
+    )
+    local_events.add_argument("--limit", type=int, default=20)
+    local_events.add_argument(
+        "--database", type=Path, default=Path("data/starshield_local.db")
+    )
+    local_events.set_defaults(func=command_local_events)
     return parser
 
 
