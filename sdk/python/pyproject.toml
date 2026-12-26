@@ -7,7 +7,7 @@ name = "starshield-ai-client"
 version = "0.1.0"
 description = "Python client for the STAR SHIELD AI detection API"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "STAR SHIELD AI Contributors" }]
 
