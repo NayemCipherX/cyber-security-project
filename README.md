@@ -65,6 +65,16 @@ The API applies a lightweight in-memory rate limit to selected public POST route
 
 **Public demo security note:** The API currently has no user authentication or role-based authorization. Selected POST routes have a lightweight in-memory rate guard; this is not production-grade distributed rate limiting. Do not submit personal, confidential, or sensitive network data. The service is intended for an academic demonstration, not as a trusted multi-user security monitoring platform.
 
+## Install on Kali Linux / Ubuntu
+
+One-command installer and full guide:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/NayemCipherX/cyber-security-project/main/install.sh | bash
+```
+
+See [Installation Guide](docs/INSTALL.md) for CLI checks, offline sensor startup, and local dashboard usage. The installer preserves existing project folders and model files rather than overwriting them.
+
 ## Run the sensor (WSL / Linux)
 From the project root:
 ```bash
