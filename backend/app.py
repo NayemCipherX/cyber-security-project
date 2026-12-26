@@ -84,6 +84,7 @@ def home():
 
 
 @app.route("/health", methods=["GET"])
+@app.route("/v1/health", methods=["GET"])
 def health():
     return jsonify({
         "status": "ready" if model is not None else "demo_only",
@@ -92,7 +93,26 @@ def health():
     }), 200
 
 
+@app.route("/v1/schema", methods=["GET"])
+def model_schema():
+    """Expose the active model schema for developer integrations."""
+    if model is None:
+        return jsonify({"success": False, "error": "AI model is not loaded"}), 503
+    features = list(getattr(model, "feature_names_in_", []))
+    classes = [str(label) for label in getattr(model, "classes_", [])]
+    return jsonify({
+        "success": True,
+        "model": MODEL_FILENAME,
+        "features": features,
+        "feature_count": len(features),
+        "classes": classes,
+        "class_count": len(classes),
+        "note": "Experimental network-traffic model; predictions require analyst verification."
+    })
+
+
 @app.route("/predict", methods=["POST"])
+@app.route("/v1/predict", methods=["POST"])
 def predict():
     if model is None:
         return jsonify({
