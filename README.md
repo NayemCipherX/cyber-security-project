@@ -1,5 +1,7 @@
-# CyberShield AI
-## AI-Based Cyber Attack Detection and Prevention — Research Prototype
+# STAR SHIELD AI
+## AI-Powered Cybersecurity Detection & Prevention Platform
+
+An open-source, privacy-first cybersecurity detection project. The current release is an experimental network-traffic detection engine with a passive sensor, local offline inference, Flask API, CLI, and dashboards.
 
 CyberShield AI is a university research prototype that combines a compact Random Forest classifier, a passive network-metadata sensor, a Flask API, and a live web dashboard.
 
@@ -34,11 +36,21 @@ The feature extractor is approximate and not guaranteed to reproduce the origina
 - Severity filters, search, CSV export, and local view hiding.
 - Demo simulation clearly separated from real model inference.
 
+## Developer integration
+- Python SDK: `sdk/python/`
+- Website integration guide: `docs/WEBSITE_INTEGRATION.md`
+- Flask server-side example: `examples/python/flask_integration.py`
+- Open-source license: MIT (`LICENSE`)
+- Versioned routes: `GET /v1/health`, `GET /v1/schema`, `POST /v1/predict`
+
+The hosted academic API is shared and has no authentication or tenant isolation. Do not use it for real customer or production data. Self-host until per-project API keys, tenant-isolated storage, and durable database support are released.
+
 ## API
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health` | API and model status |
-| POST | `/predict` | Predict from all 39 numeric model features; stores sensor event |
+| GET | `/health`, `/v1/health` | API and model status |
+| GET | `/v1/schema` | Active model feature names and class labels |
+| POST | `/predict`, `/v1/predict` | Predict from all 39 numeric model features; stores sensor event |
 | POST | `/test-predict` | Synthetic zero-feature model check; does not store an event |
 | POST | `/simulate` | Stores a labelled demo event; does not run the model |
 | GET | `/events` | Latest recorded events |
