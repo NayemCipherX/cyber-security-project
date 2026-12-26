@@ -76,7 +76,7 @@ DEMO_LABELS = {
 @app.route("/", methods=["GET"])
 def home():
     return jsonify({
-        "project": "CyberShield AI",
+        "project": "STAR SHIELD AI",
         "status": "running",
         "mode": "ai" if model is not None else "demo_only",
         "model": MODEL_FILENAME if model is not None else None
