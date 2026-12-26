@@ -25,12 +25,11 @@ fi
 
 cd "$INSTALL_DIR"
 
-if ! command -v python3-venv >/dev/null 2>&1 && [ ! -d .venv ]; then
-  say "If virtual-environment creation fails, install python3-venv using your package manager."
+if ! python3 -m venv .venv; then
+  fail "Could not create a Python virtual environment. On Kali/Ubuntu run: sudo apt update && sudo apt install -y python3-venv python3-dev build-essential"
 fi
 
 say "Creating isolated Python environment..."
-python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 
 say "Installing API, sensor, and CLI dependencies..."
@@ -66,7 +65,13 @@ EOF
   chmod +x "$WRAPPER"
   say "Installed command: $WRAPPER"
 else
-  say "$WRAPPER already exists; leaving it unchanged."
+  say "$WRAPPER already exists; leaving it unchanged to avoid overwriting another command."
+fi
+
+# Make the user-local command directory available in future login shells.
+PROFILE="$HOME/.profile"
+if [ -f "$PROFILE" ] && ! grep -Fq '$HOME/.local/bin' "$PROFILE"; then
+  printf '\n# STAR SHIELD AI CLI\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$PROFILE"
 fi
 
 say "Checking the local model file..."
@@ -89,4 +94,4 @@ printf '\nProject folder: %s\n' "$INSTALL_DIR"
 printf 'CLI:            %s\n' "$INSTALL_DIR/.venv/bin/python $INSTALL_DIR/cli/starshield.py doctor"
 printf 'Offline sensor: sudo %s/.venv/bin/python %s/sensor/capture.py --interface <INTERFACE> --window 10 --mode local\n' "$INSTALL_DIR" "$INSTALL_DIR"
 printf 'Local dashboard: %s/.venv/bin/python %s/cli/starshield.py local-dashboard\n' "$INSTALL_DIR" "$INSTALL_DIR"
-printf '\nIf "starshield" is not found, add ~/.local/bin to PATH or use the full CLI command above.\n'
+printf '\nIf "starshield" is not found in this terminal, run: export PATH="$HOME/.local/bin:$PATH"\n'
