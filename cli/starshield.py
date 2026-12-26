@@ -12,6 +12,12 @@ import urllib.request
 
 DEFAULT_API = "https://cybershield-ai-api-dzrt.onrender.com"
 DEFAULT_TIMEOUT = 60
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def project_path(path: Path) -> Path:
+    """Resolve relative data/model paths from the repository, not the caller's cwd."""
+    return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 def request_json(url: str, timeout: int = DEFAULT_TIMEOUT):
@@ -87,7 +93,7 @@ def command_stats(args):
 
 
 def command_local_events(args):
-    db_path = Path(args.database)
+    db_path = project_path(Path(args.database))
     if not db_path.is_file():
         print(f"No local event database found at {db_path}")
         return 0
@@ -121,7 +127,7 @@ def command_local_dashboard(args):
         sys.executable, str(script),
         "--host", args.host,
         "--port", str(args.port),
-        "--database", str(args.database),
+        "--database", str(project_path(Path(args.database))),
     ]
     return subprocess.run(command, check=False).returncode
 
@@ -131,7 +137,7 @@ def command_offline_predict(args):
     command = [
         sys.executable, str(script),
         "--features", str(args.features),
-        "--model", str(args.model),
+        "--model", str(project_path(Path(args.model))),
     ]
     return subprocess.run(command, check=False).returncode
 
